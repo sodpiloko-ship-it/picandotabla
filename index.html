@@ -67,6 +67,12 @@ src="https://www.facebook.com/tr?id=2506529536509128&ev=PageView&noscript=1"
   .pt-ingredientes > div{display:grid;grid-template-columns:180px 1fr;gap:20px;padding:16px 0;border-bottom:1px solid #d3d5d4}
   .pt-ingredientes dt{font-family:Lora,serif;font-size:19px;font-weight:600;color:#26282a}
   .pt-ingredientes dd{margin:0;font-size:15px;line-height:1.65;color:#55585a}
+  .pt-ingredientes .pt-nivel{border-bottom:0;padding:28px 0 6px}
+  .pt-ingredientes .pt-nivel:first-child{padding-top:18px}
+  .pt-ingredientes .pt-nivel dt{color:#7c2d3e}
+  .pt-ingredientes .pt-nivel dd{font-size:14px;color:#75797a}
+  .pt-nivel-tag{display:inline-block;margin-left:8px;background:#c9a44a;color:#fff;font-family:'Work Sans',system-ui,sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:999px;text-transform:uppercase;vertical-align:3px}
+  .pt-ingredientes .pt-acomp{padding-top:30px}
   .pt-galeria{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
   .pt-galeria img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:#d3d5d4}
   @media(max-width:1100px){ .pt-grid4{grid-template-columns:repeat(2,1fr)} .pt-nav-links .pt-nav-sec{display:none} }
@@ -88,7 +94,7 @@ src="https://www.facebook.com/tr?id=2506529536509128&ev=PageView&noscript=1"
 </style>
 <script defer src="/promo.js?v=20261008"></script>
 <link rel="stylesheet" href="/tienda.css?v=20261105">
-<script defer src="/catalogo.js?v=dfc136e119cb"></script>
+<script defer src="/catalogo.js?v=e3783745e374"></script>
 <script defer src="/tienda.js?v=20261105"></script>
 <link rel="stylesheet" href="/newsletter/community.css?v=20261010b">
 <script defer src="/newsletter/community.js?v=20261010b"></script>
@@ -261,12 +267,16 @@ src="https://www.facebook.com/tr?id=2506529536509128&ev=PageView&noscript=1"
       <div style="text-align:center;margin-bottom:26px">
         <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#7c2d3e;font-weight:600;margin-bottom:10px">Ingredientes</div>
         <h2 style="font-family:Lora,serif;font-size:30px;font-weight:600;margin:0 0 8px;color:#26282a">Con esto armamos tu tabla</h2>
-        <p style="font-size:15px;color:#55585a;margin:0;line-height:1.6">Opciones de quesos, carnes frías y acompañantes que rotamos según la temporada.</p>
+        <p style="font-size:15px;color:#55585a;margin:0;line-height:1.6">Dos selecciones de quesos y carnes frías, básica y premium, más los acompañantes. Rotamos variedades según la temporada.</p>
       </div>
       <dl class="pt-ingredientes">
-        <div><dt>Quesos</dt><dd>Manchego · gouda · edam · queso de cabra · queso azul · queso de oveja · provolone ahumado · manchego curado · cheddar maduro</dd></div>
-        <div><dt>Carnes frías</dt><dd>Salami · jamón serrano (10 y 18 meses) · chorizo pamplona · chorizo ibérico · lomo embuchado · jamón Selva Negra · mortadela con pistache · salami genova</dd></div>
-        <div><dt>Acompañantes</dt><dd>Uva · fresa · higo · frutos rojos · nueces · almendra · miel · galletas</dd></div>
+        <div class="pt-nivel" id="ingredientes-basica"><dt>Tabla básica</dt><dd>La selección con la que armamos todas las tablas.</dd></div>
+        <div><dt>Quesos</dt><dd>Menonita · brie · queso de cabra · provolone ahumado · manchego · Monterrey Jack</dd></div>
+        <div><dt>Carnes frías</dt><dd>Jamón serrano (10 meses) · salami · chorizo Pamplona · mortadela</dd></div>
+        <div class="pt-nivel" id="ingredientes-premium"><dt>Versión premium <span class="pt-nivel-tag">Premium</span></dt><dd>Misma cantidad, con la selección premium de quesos y carnes. Se elige con “Hazla Premium” al pedir.</dd></div>
+        <div><dt>Quesos</dt><dd>Queso azul · edam · gouda · queso de oveja · queso ibérico · Merlot BellaVitano · manchego curado · parmesano curado</dd></div>
+        <div><dt>Carnes frías</dt><dd>Lomo embuchado · jamón serrano (18 meses) · lomo canadiense · salami Genova · lomo a las finas hierbas · chorizo ibérico · chorizo Salamanca</dd></div>
+        <div class="pt-acomp"><dt>Acompañantes</dt><dd>Uva · fresa · higo · frutos rojos · nueces · almendra · miel · galletas</dd></div>
       </dl>
       <p style="text-align:right;font-size:12.5px;font-style:italic;color:#75797a;margin:12px 0 0">*Ingredientes sujetos a disponibilidad</p>
     </div>
