@@ -24,7 +24,7 @@ from build_catalog import load_and_validate, render_js
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data/vinos.json"
 BASE = "https://picandotabla.com"
-WHATSAPP = "525623632404"
+WHATSAPP = "525661317471"
 SCHEMA = "picandotabla.wines.v1"
 MARKER = "<!-- Generado por tools/build_wines.py; editar data/vinos.json. -->"
 TYPES = {"tinto": "Tinto", "blanco": "Blanco", "rosado": "Rosado", "espumoso": "Espumoso", "dulce": "Dulce / de postre"}
@@ -226,7 +226,7 @@ def page(title: str, description: str, path: str, body: str, schemas: list[dict]
   {''.join(ld(s) for s in schemas)}
 <link rel="stylesheet" href="/tienda.css?v=20261105">
 <script defer src="/catalogo.js?v={catalog_version}"></script>
-<script defer src="/tienda.js?v=20261105"></script>
+<script defer src="/tienda.js?v=20261130"></script>
 </head>
 {MARKER}
 <body class="wine-site" data-wine-page="{kind}" data-wine-slug="{esc(slug)}">

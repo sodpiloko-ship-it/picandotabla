@@ -31,7 +31,7 @@ const PTPG_FOLIO_RE = '/\APT-\d{6}-[A-F0-9]{8}\z/';
 const PTPG_PAGO_RE = '/\A\d{1,20}\z/';
 const PTPG_AVISO_A = ['contacto@picandotabla.com', 'sodpiloko@gmail.com'];
 const PTPG_REMITENTE = 'Picando Tabla <contacto@picandotabla.com>';
-const PTPG_WA = '525623632404';
+const PTPG_WA = '525661317471';
 const PTPG_MAX_DIAS = 120;
 
 // ---------------------------------------------------------------- utilidades
