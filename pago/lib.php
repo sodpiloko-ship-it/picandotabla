@@ -464,6 +464,7 @@ function ptpg_procesar_pago(string $pagoId): array {
     }
     $pedido['pago_id'] = $pagoId;
     $pedido['metodo'] = (string)($pago['payment_method_id'] ?? '') . '/' . (string)($pago['payment_type_id'] ?? '');
+    $pedido = ptpg_con_neto($pedido, $pago);
     $correo = (string)($pago['payer']['email'] ?? '');
     if ($correo !== '' && filter_var($correo, FILTER_VALIDATE_EMAIL)) $pedido['correo'] = $correo;
     if ($pedido['estado'] === 'pagado' && empty($pedido['pagado_en'])) $pedido['pagado_en'] = gmdate('c');
@@ -483,6 +484,19 @@ function ptpg_procesar_pago(string $pagoId): array {
     return ['pedido' => $pedido];
   });
   return is_array($resultado) ? $resultado : ['error' => 'api'];
+}
+
+/**
+ * Lo que de verdad entra: Mercado Pago descuenta su comisión antes de depositar. Guarda en el pedido el neto
+ * recibido y la comisión del pago aprobado (transaction_details.net_received_amount de la API).
+ */
+function ptpg_con_neto(array $pedido, array $pago): array {
+  $neto = $pago['transaction_details']['net_received_amount'] ?? null;
+  $bruto = $pago['transaction_amount'] ?? null;
+  if ((string)($pago['status'] ?? '') !== 'approved' || !is_numeric($neto) || !is_numeric($bruto) || (float)$neto <= 0) return $pedido;
+  $pedido['neto'] = round((float)$neto, 2);
+  $pedido['comision'] = round(max(0.0, (float)$bruto - (float)$neto), 2);
+  return $pedido;
 }
 
 // ---------------------------------------------------------------- correo

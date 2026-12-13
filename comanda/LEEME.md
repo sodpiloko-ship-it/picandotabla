@@ -23,6 +23,8 @@ deploy:
 | `data/comanda/leads.json` | estado y monto cotizado de cada solicitud de evento |
 | `data/comanda/papelera.json` | pedidos y cotizaciones eliminados (se pueden restaurar) |
 | `data/comanda/verificado.json` | cuándo se revisó cada folio contra Mercado Pago |
+| `data/comanda/claves.json` | contraseña propia de cada correo (hash), puesta con el vínculo de restaurar |
+| `data/comanda/reset.json` | vínculos de restaurar vigentes (solo su huella, vencen en 1 hora) |
 
 ⚠️ **Regla que costó un susto (2026-07-24):** el deploy por FTP *sincroniza y borra* lo que no
 está en el repo dentro de las carpetas que toca. Cuando este estado vivía en `comanda/data/`,
@@ -44,6 +46,9 @@ se ven siempre, sea cual sea el mes.
 - **Eliminar y Papelera**: «Eliminar» en un pedido, una cotización, un ingreso o un gasto NO
   borra nada del servidor: lo manda a la pestaña **Papelera**, deja de verse y de contar, y desde
   ahí se restaura. El dinero ya cobrado por Mercado Pago sigue contando aunque su pedido se elimine.
+- **Indicaciones del pedido**: en cada pedido, «Agregar indicaciones» guarda quién recibe, la
+  dirección de entrega, las indicaciones para armarlo y el mensaje de la tarjeta. Se ven en la
+  fila del pedido y en Entregas. Viven en `entregas.json`, junto al horario y el punto del mapa.
 - **Calendario**: solo las entregas del mes en su día (las solicitudes de eventos ya no se pintan aquí); tocar un día abre **Entregas** en esa fecha. La
   fecha se lee de lo que escribió el cliente (`cmd_fecha_iso` en `lib.php`); lo que no se entiende
   cae en «Sin fecha clara». El registro manual pide la fecha con selector (`fecha_iso`).
@@ -75,6 +80,13 @@ pagar». Desde entonces la comanda no depende del aviso:
 - Al confirmarse un pago por esta vía salen los mismos correos que con el aviso normal: el de
   «pago confirmado» al negocio y el comprobante al cliente, una sola vez.
 
+**Lo que entró, ya sin comisión.** Mercado Pago descuenta su comisión antes de depositar. Al
+aprobarse un pago el sitio guarda el neto recibido y la comisión (`neto` y `comision` en el pedido
+privado, tomados de `transaction_details.net_received_amount`). En la comanda cada pedido dice
+«Entró $…» (lo cobrado menos la comisión) y la comisión entra sola a Dinero como gasto de
+«Comisiones y bancos». A los pagos anteriores al 13-dic-2026 se les completa el dato al abrir la
+comanda; mientras tanto dicen «comisión por confirmar».
+
 Si vuelve a pasar seguido, revisar en el servidor `picandotabla-private/pagos/eventos.log` para
 ver si los avisos de Mercado Pago están llegando (entradas `webhook`) o se rechazan (`firma_invalida`).
 
@@ -82,6 +94,14 @@ ver si los avisos de Mercado Pago están llegando (entradas `webhook`) o se rech
 
 Entran solo los correos de la lista en `comanda/config.php` (Jessica, David y contacto@), con
 una contraseña compartida. Se cambia desde la propia comanda, en **“Cambiar contraseña”**.
+
+### Olvidé mi contraseña
+
+En la pantalla de acceso, «¿Olvidaste tu contraseña?» manda al correo escrito (si está en la
+lista) un vínculo de un solo uso que dura 1 hora, por Telegram (correos con chat en `telegram`
+de `config.php`) y por correo. Con él esa persona pone **su propia** contraseña: no cambia la
+compartida ni la de nadie más, y la compartida sigue sirviendo. No se manda más de un vínculo
+cada 5 minutos por correo, y los pedidos cuentan para el freno de seguridad.
 
 ### Si nadie puede entrar (contraseña perdida)
 

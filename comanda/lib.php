@@ -83,7 +83,10 @@ function cmd_pass_set(string $raw): bool {
     cmd_boot();
     return @file_put_contents(CMD_CLAVE, password_hash($raw, PASSWORD_BCRYPT) . "\n", LOCK_EX) !== false;
 }
-function cmd_pass_check(string $raw): bool {
+function cmd_pass_check(string $raw, string $email = ''): bool {
+    // Contraseña propia de ese correo (la que se pone con el vínculo de «restaurar»), si tiene una.
+    $propia = $email !== '' ? (cmd_claves()[strtolower(trim($email))] ?? null) : null;
+    if (is_string($propia) && password_verify($raw, $propia)) return true;
     foreach (array_unique(array_filter(array_merge([cmd_pass_hash()], cmd_pass_extra()))) as $h) {
         if (password_verify($raw, $h)) return true;
     }
@@ -436,7 +439,10 @@ function cmd_entrega_set(string $key, array $in, string $por): bool {
         if ($v !== '' && preg_match('/\A([01]\d|2[0-3]):[0-5]\d\z/', $v) !== 1) return false;
         $cambio[$k] = $v;
     }
-    if (array_key_exists('direccion', $in)) $cambio['direccion'] = cmd_corta(strip_tags(trim((string) $in['direccion'])), 160);
+    // Texto libre del pedido: dirección, quién recibe, mensaje de la tarjeta e indicaciones para armarlo.
+    foreach (['direccion' => 200, 'destinatario' => 120, 'tarjeta' => 800, 'indicaciones' => 800] as $k => $largo) {
+        if (array_key_exists($k, $in)) $cambio[$k] = cmd_corta(trim(strip_tags(str_replace("\r", '', (string) $in[$k]))), $largo);
+    }
     if (array_key_exists('lat', $in) && array_key_exists('lng', $in) && (string) $in['lat'] !== '' && (string) $in['lng'] !== '') {
         if (!is_numeric($in['lat']) || !is_numeric($in['lng'])) return false;
         $lat = round((float) $in['lat'], 6); $lng = round((float) $in['lng'], 6);
@@ -661,4 +667,101 @@ function cmd_reconciliar(array $orders, bool $forzar = false, int $max = 3, int 
         });
     }
     return $pagados;
+}
+
+// ---------- neto de comisión ----------
+// Los pedidos pagados ANTES de que el sitio guardara el neto (13-dic-2026) no lo traen: se completa aquí
+// consultando su pago en Mercado Pago, pocos por carga. Devuelve cuántos completó.
+function cmd_completar_netos(array $orders, int $max = 6): int {
+    require_once __DIR__ . '/../pago/lib.php';
+    if (!ptpg_activo()) return 0;
+    $n = 0; $inicio = microtime(true);
+    foreach ($orders as $o) {
+        $folio = (string) ($o['folio'] ?? '');
+        if (preg_match(PTPG_FOLIO_RE, $folio) !== 1) continue;
+        $p = ptpg_leer_pedido($folio);
+        if ($p === null || ($p['estado'] ?? '') !== 'pagado' || array_key_exists('neto', $p) || preg_match(PTPG_PAGO_RE, (string) ($p['pago_id'] ?? '')) !== 1) continue;
+        if ($n >= $max || microtime(true) - $inicio > 6) break;
+        list($status, $pago) = ptpg_mp('GET', '/v1/payments/' . $p['pago_id']);
+        if ($status < 200 || $status >= 300 || !is_array($pago) || (string) ($pago['external_reference'] ?? '') !== $folio) continue;
+        ptpg_con_candado($folio, function () use ($folio, $pago) {
+            $actual = ptpg_leer_pedido($folio);
+            if ($actual === null) return null;
+            $nuevo = ptpg_con_neto($actual, $pago);
+            if (!isset($nuevo['neto'])) $nuevo['neto'] = null;   // Mercado Pago no lo dio: no se vuelve a preguntar en cada carga
+            return ptpg_guardar_pedido($nuevo);
+        });
+        $n++;
+    }
+    return $n;
+}
+
+// La comisión de Mercado Pago de un pedido pagado, como gasto automático (null si no aplica o no se conoce).
+function cmd_gasto_auto(array $o, ?array $pago): ?array {
+    if ($pago === null || ($pago['estado'] ?? '') !== 'pagado' || !is_numeric($pago['comision'] ?? null) || (float) $pago['comision'] <= 0) return null;
+    $cuando = (string) ($pago['pagado_en'] ?? ($o['at'] ?? ''));
+    try { $fecha = (new DateTime($cuando))->setTimezone(new DateTimeZone('America/Mexico_City'))->format('Y-m-d'); }
+    catch (Throwable $e) { return null; }
+    if ($fecha < CMD_INGRESOS_DESDE) return null;
+    return ['id' => 'mpc-' . ($o['folio'] ?? ''), 'fecha' => $fecha, 'monto' => (float) $pago['comision'], 'categoria' => 'comisiones', 'forma' => 'mercado_pago',
+            'concepto' => 'Comisión de Mercado Pago', 'cliente' => (string) ($o['nombre'] ?? ''), 'folio' => (string) ($o['folio'] ?? ''),
+            'nota' => '', 'quien' => CMD_MP, 'por' => 'Mercado Pago', 'auto' => true];
+}
+
+// ---------- restaurar contraseña por vínculo ----------
+// «¿Olvidaste tu contraseña?»: a un correo de la lista se le manda un vínculo de un solo uso (1 hora) por
+// Telegram (si tiene chat en config 'telegram') y por correo. Con él pone SU contraseña (claves.json), que no
+// cambia la de los demás: la contraseña compartida y las claves extra siguen sirviendo.
+const CMD_CLAVES = __DIR__ . '/../data/comanda/claves.json';   // correo => hash bcrypt
+const CMD_RESET  = __DIR__ . '/../data/comanda/reset.json';    // sha256(token) => [email, exp, at]
+
+function cmd_claves(): array {
+    if (!is_file(CMD_CLAVES)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_CLAVES), true);
+    return is_array($d) ? $d : [];
+}
+
+// Pide el vínculo. No dice si el correo existe (misma respuesta siempre) y no manda más de uno cada 5 minutos.
+function cmd_reset_pedir(string $email): void {
+    $email = strtolower(trim($email));
+    if (!cmd_is_allowed($email)) return;
+    $token = bin2hex(random_bytes(24));
+    $ahora = time(); $mandar = true;
+    cmd_json_editar(CMD_RESET, function (array $all) use ($email, $token, $ahora, &$mandar) {
+        foreach ($all as $h => $r) {
+            if (!is_array($r) || (int) ($r['exp'] ?? 0) < $ahora) { unset($all[$h]); continue; }
+            if (($r['email'] ?? '') === $email && $ahora - (int) ($r['at'] ?? 0) < 300) $mandar = false;
+        }
+        if ($mandar) $all[hash('sha256', $token)] = ['email' => $email, 'exp' => $ahora + 3600, 'at' => $ahora];
+        return $all;
+    });
+    if (!$mandar) return;
+    $c = cmd_cfg();
+    $link = rtrim((string) ($c['base'] ?? 'https://picandotabla.com/comanda'), '/') . '/?restaurar=' . $token;
+    $texto = "Picando Tabla · comanda\n\nPara poner tu contraseña nueva abre este vínculo (sirve 1 hora y una sola vez):\n" . $link
+           . "\n\nSi no lo pediste, ignora este mensaje: tu contraseña no cambia.";
+    $tg = cmd_send_telegram($email, $texto);
+    $ml = @mail($email, 'Restaurar tu contraseña de la comanda', $texto,
+                'From: ' . (string) ($c['from'] ?? 'Picando Tabla <contacto@picandotabla.com>') . "\r\nContent-Type: text/plain; charset=UTF-8");
+    @file_put_contents(CMD_DATA . '/accesos.log', date('c') . ' restaurar_pedido ' . $email . ' telegram=' . ($tg ? 1 : 0) . ' correo=' . ($ml ? 1 : 0) . "\n", FILE_APPEND | LOCK_EX);
+}
+
+// Correo dueño de un vínculo vigente, o null.
+function cmd_reset_email(string $token): ?string {
+    if (preg_match('/\A[a-f0-9]{48}\z/', $token) !== 1 || !is_file(CMD_RESET)) return null;
+    $d = json_decode((string) @file_get_contents(CMD_RESET), true);
+    $r = is_array($d) ? ($d[hash('sha256', $token)] ?? null) : null;
+    if (!is_array($r) || (int) ($r['exp'] ?? 0) < time() || !cmd_is_allowed((string) ($r['email'] ?? ''))) return null;
+    return (string) $r['email'];
+}
+
+// Usa el vínculo: guarda la contraseña propia de ese correo y lo invalida.
+function cmd_reset_usar(string $token, string $nueva): bool {
+    $email = cmd_reset_email($token);
+    if ($email === null || strlen($nueva) < 8) return false;
+    $ok = cmd_json_editar(CMD_CLAVES, function (array $all) use ($email, $nueva) { $all[$email] = password_hash($nueva, PASSWORD_BCRYPT); return $all; });
+    if (!$ok) return false;
+    cmd_json_editar(CMD_RESET, function (array $all) use ($token) { unset($all[hash('sha256', $token)]); return $all; });
+    @file_put_contents(CMD_DATA . '/accesos.log', date('c') . ' restaurar_usado ' . $email . "\n", FILE_APPEND | LOCK_EX);
+    return true;
 }
