@@ -18,6 +18,10 @@ deploy:
 | `data/comanda/fallos.log` | intentos fallidos de acceso (freno anti fuerza bruta) |
 | `data/comanda/ingresos.json` | los cobros capturados a mano (transferencia, efectivo…) |
 | `data/comanda/entregas.json` | hora pactada, dirección y punto del mapa de cada pedido |
+| `data/comanda/gastos.json` | los gastos capturados |
+| `data/comanda/caja.json` | cortes de caja: cuánto dinero tiene cada quien y a qué fecha |
+| `data/comanda/leads.json` | estado y monto cotizado de cada solicitud de evento |
+| `data/comanda/papelera.json` | pedidos y cotizaciones eliminados (se pueden restaurar) |
 
 ⚠️ **Regla que costó un susto (2026-07-24):** el deploy por FTP *sincroniza y borra* lo que no
 está en el repo dentro de las carpetas que toca. Cuando este estado vivía en `comanda/data/`,
@@ -30,21 +34,32 @@ y el workflow excluye `data/**`, `comanda/data/**` y `secrets/**`.
 El selector de mes de arriba manda sobre ventas, ingresos y calendario. Los pedidos sin entregar
 se ven siempre, sea cual sea el mes.
 
-- **Pedidos**: la lista de siempre, ahora en tabla (en celular, una ficha por pedido), con filtros
-  por estado y pago, buscador, la lista de compras y lo que falta por entregar.
-- **Calendario**: las entregas del mes en su día. La fecha se lee de lo que escribió el cliente
-  (`cmd_fecha_iso` en `lib.php`); lo que no se entiende cae en «Sin fecha clara». El registro
-  manual ya pide la fecha con selector y la guarda exacta (`fecha_iso`).
+- **Pedidos**: tabla (en celular, una ficha por pedido) con buscador, la lista de compras y lo
+  que falta por entregar. El menú de filtros abre SIEMPRE en **Pagados** (pagado en línea o con
+  su cobro completo registrado); le siguen **Pago sin terminar** (no completó el pago o está en
+  proceso) y **Cotizaciones de eventos**, y después los estados de siempre.
+- **Cotizaciones de eventos** (leads): cada solicitud de catering lleva estado (nueva → cotizada
+  → ganada o perdida), monto cotizado y nota de seguimiento. Ya no hay pestaña «Eventos».
+- **Eliminar y Papelera**: «Eliminar» en un pedido, una cotización, un ingreso o un gasto NO
+  borra nada del servidor: lo manda a la pestaña **Papelera**, deja de verse y de contar, y desde
+  ahí se restaura. El dinero ya cobrado por Mercado Pago sigue contando aunque su pedido se elimine.
+- **Calendario**: solo las entregas del mes en su día (las solicitudes de eventos ya no se pintan aquí); tocar un día abre **Entregas** en esa fecha. La
+  fecha se lee de lo que escribió el cliente (`cmd_fecha_iso` en `lib.php`); lo que no se entiende
+  cae en «Sin fecha clara». El registro manual pide la fecha con selector (`fecha_iso`).
 - **Entregas**: por pedido, hora y ventana pactadas, dirección y un punto en el mapa (se marca
   tocando el mapa; el pin se arrastra). Avisa de entregas sin hora o con 30 minutos o menos entre
   una y otra. La hora **real** es el momento en que se pulsa «Entregada»: contra eso se mide si
   llegó a tiempo (hasta el fin de la ventana, o 30 minutos después de la hora si no hay ventana).
   El mapa es Leaflet + OpenStreetMap; la búsqueda manda a OpenStreetMap solo el texto escrito.
-- **Ingresos**: el registro empieza con las ventas de **diciembre de 2026**
-  (`CMD_INGRESOS_DESDE`). Los pagos aprobados de Mercado Pago entran solos (monto pagado por el
-  cliente, sin descontar comisión); lo demás se captura en «Ventas por registrar» o como ingreso
-  suelto. Venta = pedido confirmado, entregado o pagado en línea.
-- **Eventos**: las solicitudes de catering, sin cambios de fondo.
+- **Dinero**: ingresos y gastos desde **diciembre de 2026** (`CMD_INGRESOS_DESDE`). Los pagos
+  aprobados de Mercado Pago entran solos (monto pagado por el cliente, sin descontar comisión); lo
+  demás se captura en «Ventas por registrar» o como ingreso suelto. Venta = pedido confirmado,
+  entregado o pagado en línea. Cada gasto lleva categoría, forma de pago y quién lo pagó.
+- **Quién tiene el dinero**: cada ingreso dice quién lo recibió y cada gasto quién lo pagó
+  (`cajas` y `personas` en `config.php`, más la cuenta de Mercado Pago). Un **corte de caja** fija
+  el saldo de una persona a una fecha («al 13 de diciembre David tiene $3,000»); desde ahí solo
+  cuentan los movimientos posteriores. Los traspasos entre personas aún no existen: se corrigen
+  con un corte nuevo.
 
 ## Acceso
 

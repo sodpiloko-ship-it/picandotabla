@@ -332,10 +332,11 @@ const CMD_INGRESOS_DESDE = '2026-12-01';
 const CMD_FORMAS = ['transferencia' => 'Transferencia', 'efectivo' => 'Efectivo', 'mercado_pago' => 'Mercado Pago',
                     'tarjeta' => 'Tarjeta o terminal', 'otro' => 'Otro'];
 
-function cmd_ingresos_manuales(): array {
+// $borrados = true devuelve solo lo que está en la papelera.
+function cmd_ingresos_manuales(bool $borrados = false): array {
     if (!is_file(CMD_INGRESOS)) return [];
     $d = json_decode((string) @file_get_contents(CMD_INGRESOS), true);
-    return is_array($d) ? array_values(array_filter($d, 'is_array')) : [];
+    return is_array($d) ? array_values(array_filter($d, function ($r) use ($borrados) { return is_array($r) && !empty($r['borrado']) === $borrados; })) : [];
 }
 
 // Lee-modifica-escribe un JSON con candado: dos personas capturando a la vez no se pisan.
@@ -368,24 +369,34 @@ function cmd_ingreso_add(array $in, string $por): string {
     if ($monto <= 0 || $monto > 1000000) return 'Escribe el monto cobrado.';
     $forma = (string) ($in['forma'] ?? '');
     if (!isset(CMD_FORMAS[$forma])) return 'Elige la forma de pago.';
+    $quien = (string) ($in['quien'] ?? '');
+    if (!in_array($quien, cmd_tenedores(), true)) return 'Elige quién recibió el dinero.';
     $txt = function ($k, $n) use ($in) { return cmd_corta(strip_tags(trim((string) ($in[$k] ?? ''))), $n); };
     $pedido = (string) ($in['pedido'] ?? '');
     $rec = [
         'id' => bin2hex(random_bytes(6)), 'fecha' => $fecha, 'monto' => $monto, 'forma' => $forma,
         'concepto' => $txt('concepto', 160), 'cliente' => $txt('cliente', 120), 'folio' => $txt('folio', 24),
         'pedido' => preg_match('/\A[a-f0-9]{16}\z/', $pedido) === 1 ? $pedido : '',
-        'nota' => $txt('nota', 200), 'por' => $por, 'at' => date('c'),
+        'nota' => $txt('nota', 200), 'quien' => $quien, 'por' => $por, 'at' => date('c'),
     ];
     if ($rec['concepto'] === '' && $rec['cliente'] === '') return 'Escribe el concepto o el cliente.';
     return cmd_ingresos_editar(function (array $all) use ($rec) { $all[] = $rec; return $all; }) ? '' : 'No se pudo guardar. Inténtalo de nuevo.';
 }
 
-function cmd_ingreso_del(string $id): void {
+// Eliminar NO borra: marca el movimiento como borrado (papelera) y se puede restaurar.
+function cmd_mov_papelera(string $file, string $id, bool $dentro, string $por): void {
     if (preg_match('/\A[a-f0-9]{12}\z/', $id) !== 1) return;
-    cmd_ingresos_editar(function (array $all) use ($id) {
-        return array_filter($all, function ($r) use ($id) { return ($r['id'] ?? '') !== $id; });
+    cmd_json_editar($file, function (array $all) use ($id, $dentro, $por) {
+        foreach ($all as $k => $r) {
+            if (!is_array($r) || ($r['id'] ?? '') !== $id) continue;
+            if ($dentro) { $all[$k]['borrado'] = date('c'); $all[$k]['borrado_por'] = $por; }
+            else unset($all[$k]['borrado'], $all[$k]['borrado_por']);
+        }
+        return array_values($all);
     });
 }
+function cmd_ingreso_del(string $id, string $por = ''): void { cmd_mov_papelera(CMD_INGRESOS, $id, true, $por); }
+function cmd_ingreso_restaurar(string $id): void { cmd_mov_papelera(CMD_INGRESOS, $id, false, ''); }
 
 // Ingreso automático de un pedido pagado por Mercado Pago (null si no aplica o es anterior al registro).
 // El monto es lo que pagó el cliente: la comisión de Mercado Pago se descuenta aparte, no aquí.
@@ -399,7 +410,7 @@ function cmd_ingreso_auto(array $o, ?array $pago): ?array {
     return [
         'id' => 'mp-' . ($o['folio'] ?? ''), 'fecha' => $fecha, 'monto' => (float) ($pago['cobro'] ?? 0), 'forma' => 'mercado_pago',
         'concepto' => (($pago['tipo'] ?? '') === 'anticipo' ? 'Anticipo · ' : '') . $primero, 'cliente' => (string) ($o['nombre'] ?? ''),
-        'folio' => (string) ($o['folio'] ?? ''), 'pedido' => cmd_key($o), 'nota' => '', 'por' => 'Mercado Pago', 'auto' => true,
+        'folio' => (string) ($o['folio'] ?? ''), 'pedido' => cmd_key($o), 'nota' => '', 'quien' => CMD_MP, 'por' => 'Mercado Pago', 'auto' => true,
     ];
 }
 
@@ -438,6 +449,156 @@ function cmd_entrega_set(string $key, array $in, string $por): bool {
         $r = array_merge(is_array($all[$key] ?? null) ? $all[$key] : [], $cambio, ['por' => $por, 'at' => date('c')]);
         if (($r['lat'] ?? null) === null) unset($r['lat'], $r['lng']);
         $all[$key] = $r;
+        return $all;
+    });
+}
+
+// ---------- dinero: quién lo tiene, gastos y cortes de caja ----------
+// Cada ingreso dice quién RECIBIÓ el dinero y cada gasto quién lo PAGÓ. Con eso la comanda sabe cuánto
+// dinero del negocio tiene cada quien. Un CORTE DE CAJA fija el saldo de una persona a una fecha
+// ("al 13 de diciembre David tiene $3,000"): a partir de ahí solo cuentan los movimientos posteriores.
+const CMD_GASTOS = __DIR__ . '/../data/comanda/gastos.json';
+const CMD_CAJA   = __DIR__ . '/../data/comanda/caja.json';
+const CMD_MP = 'Mercado Pago';   // la cuenta de Mercado Pago: ahí caen solos los pagos en línea
+const CMD_CATEGORIAS = ['insumos' => 'Insumos (quesos, carnes, fruta)', 'empaque' => 'Empaque y tablas', 'envios' => 'Mensajería y envíos',
+                        'vinos' => 'Vinos y bebidas', 'publicidad' => 'Publicidad', 'comisiones' => 'Comisiones y bancos',
+                        'equipo' => 'Equipo y utensilios', 'otros' => 'Otros'];
+
+// Personas que guardan dinero del negocio (config 'cajas'); los tenedores suman la cuenta de Mercado Pago.
+function cmd_personas(): array {
+    $p = array_values(array_filter(array_map('strval', (array) (cmd_cfg()['cajas'] ?? [])), 'strlen'));
+    return $p ?: ['David', 'Jessica'];
+}
+function cmd_tenedores(): array { return array_merge(cmd_personas(), [CMD_MP]); }
+// Nombre de quien tiene la sesión (config 'personas': correo => nombre); '' si no está mapeado.
+function cmd_quien_soy(string $email): string {
+    $n = (string) ((cmd_cfg()['personas'] ?? [])[strtolower(trim($email))] ?? '');
+    return in_array($n, cmd_personas(), true) ? $n : '';
+}
+
+function cmd_gastos(bool $borrados = false): array {
+    if (!is_file(CMD_GASTOS)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_GASTOS), true);
+    return is_array($d) ? array_values(array_filter($d, function ($r) use ($borrados) { return is_array($r) && !empty($r['borrado']) === $borrados; })) : [];
+}
+
+// Alta de un gasto. Devuelve '' si quedó registrado o el motivo por el que no.
+function cmd_gasto_add(array $in, string $por): string {
+    $fecha = (string) ($in['fecha'] ?? '');
+    if (preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $fecha, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) return 'Elige la fecha del gasto.';
+    if ($fecha < CMD_INGRESOS_DESDE) return 'El registro empieza el 1 de diciembre de 2026.';
+    if ($fecha > date('Y-m-d')) return 'La fecha del gasto no puede ser futura.';
+    $monto = is_numeric($in['monto'] ?? null) ? round((float) $in['monto'], 2) : 0.0;
+    if ($monto <= 0 || $monto > 1000000) return 'Escribe el monto del gasto.';
+    $cat = (string) ($in['categoria'] ?? '');
+    if (!isset(CMD_CATEGORIAS[$cat])) return 'Elige la categoría.';
+    $forma = (string) ($in['forma'] ?? '');
+    if (!isset(CMD_FORMAS[$forma])) return 'Elige la forma de pago.';
+    $quien = (string) ($in['quien'] ?? '');
+    if (!in_array($quien, cmd_tenedores(), true)) return 'Elige quién pagó.';
+    $txt = function ($k, $n) use ($in) { return cmd_corta(strip_tags(trim((string) ($in[$k] ?? ''))), $n); };
+    if ($txt('concepto', 160) === '') return 'Escribe en qué se gastó.';
+    $rec = ['id' => bin2hex(random_bytes(6)), 'fecha' => $fecha, 'monto' => $monto, 'categoria' => $cat, 'forma' => $forma,
+            'concepto' => $txt('concepto', 160), 'nota' => $txt('nota', 200), 'quien' => $quien, 'por' => $por, 'at' => date('c')];
+    $ok = cmd_json_editar(CMD_GASTOS, function (array $all) use ($rec) { $all = array_values(array_filter($all, 'is_array')); $all[] = $rec; return $all; });
+    return $ok ? '' : 'No se pudo guardar. Inténtalo de nuevo.';
+}
+
+function cmd_gasto_del(string $id, string $por = ''): void { cmd_mov_papelera(CMD_GASTOS, $id, true, $por); }
+function cmd_gasto_restaurar(string $id): void { cmd_mov_papelera(CMD_GASTOS, $id, false, ''); }
+
+function cmd_cortes(): array {
+    if (!is_file(CMD_CAJA)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_CAJA), true);
+    return is_array($d) ? $d : [];
+}
+
+// Corte de caja: "a esta fecha, esta persona tiene tanto". Devuelve '' o el motivo por el que no se guardó.
+function cmd_corte_set(string $quien, $monto, string $fecha, string $por): string {
+    if (!in_array($quien, cmd_tenedores(), true)) return 'Elige de quién es el corte.';
+    if (!is_numeric($monto) || (float) $monto < 0 || (float) $monto > 10000000) return 'Escribe cuánto dinero tiene.';
+    if (preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $fecha, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) return 'Elige la fecha del corte.';
+    if ($fecha > date('Y-m-d')) return 'La fecha del corte no puede ser futura.';
+    $rec = ['monto' => round((float) $monto, 2), 'fecha' => $fecha, 'por' => $por, 'at' => date('c')];
+    return cmd_json_editar(CMD_CAJA, function (array $all) use ($quien, $rec) { $all[$quien] = $rec; return $all; }) ? '' : 'No se pudo guardar. Inténtalo de nuevo.';
+}
+
+// Saldo de cada tenedor: su corte (o 0) + lo que recibió − lo que pagó DESPUÉS del corte.
+// Un movimiento cuenta si su fecha es posterior a la del corte, o del mismo día pero capturado después.
+function cmd_saldos(array $ingresos, array $gastos): array {
+    $cortes = cmd_cortes();
+    $out = [];
+    foreach (cmd_tenedores() as $q) {
+        $c = is_array($cortes[$q] ?? null) ? $cortes[$q] : null;
+        $out[$q] = ['corte' => $c, 'entro' => 0.0, 'salio' => 0.0, 'saldo' => $c ? (float) ($c['monto'] ?? 0) : 0.0];
+    }
+    $cuenta = function (array $mov, ?array $c): bool {
+        if ($c === null) return true;
+        $f = (string) ($mov['fecha'] ?? '');
+        return $f > (string) $c['fecha'] || ($f === (string) $c['fecha'] && (string) ($mov['at'] ?? '') > (string) ($c['at'] ?? ''));
+    };
+    foreach ([['entro', $ingresos, 1], ['salio', $gastos, -1]] as $par) {
+        foreach ($par[1] as $mov) {
+            $q = (string) ($mov['quien'] ?? '');
+            if (!isset($out[$q]) || !$cuenta($mov, $out[$q]['corte'])) continue;
+            $out[$q][$par[0]] += (float) ($mov['monto'] ?? 0);
+            $out[$q]['saldo'] += $par[2] * (float) ($mov['monto'] ?? 0);
+        }
+    }
+    return $out;
+}
+
+// ---------- leads de eventos (cotizaciones) ----------
+// Cada solicitud de evento es un lead: nueva → cotizada (con monto) → ganada o perdida.
+const CMD_LEADS = __DIR__ . '/../data/comanda/leads.json';
+const CMD_LEAD_ESTADOS = ['nueva' => 'Nueva', 'cotizada' => 'Cotizada', 'ganada' => 'Ganada', 'perdida' => 'Perdida'];
+
+function cmd_leads(): array {
+    if (!is_file(CMD_LEADS)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_LEADS), true);
+    return is_array($d) ? $d : [];
+}
+
+function cmd_lead_set(string $key, array $in, string $por): bool {
+    if (preg_match('/\A[a-f0-9]{16}\z/', $key) !== 1) return false;
+    $estado = (string) ($in['estado'] ?? '');
+    if (!isset(CMD_LEAD_ESTADOS[$estado])) return false;
+    $monto = trim((string) ($in['monto'] ?? ''));
+    if ($monto !== '' && (!is_numeric($monto) || (float) $monto < 0 || (float) $monto > 10000000)) return false;
+    $rec = ['estado' => $estado, 'monto' => $monto === '' ? null : round((float) $monto, 2),
+            'nota' => cmd_corta(strip_tags(trim((string) ($in['nota'] ?? ''))), 200), 'por' => $por, 'at' => date('c')];
+    return cmd_json_editar(CMD_LEADS, function (array $all) use ($key, $rec) { $all[$key] = $rec; return $all; });
+}
+
+// WhatsApp directo al contacto de una solicitud de evento.
+function cmd_wa_evento(array $ev): ?string {
+    $tel = preg_replace('/\D+/', '', (string) ($ev['telefono'] ?? ''));
+    if (strlen($tel) === 10) $tel = '52' . $tel;
+    if (strlen($tel) < 12) return null;
+    $nom = trim((string) ($ev['nombre'] ?? ''));
+    $que = trim((string) ($ev['evento'] ?? ''));
+    $msg = '¡Hola' . ($nom !== '' ? ' ' . $nom : '') . '! Te escribimos de Picando Tabla 🧀 por tu solicitud'
+         . ($que !== '' ? ' para tu ' . cmd_minus($que) : ' de evento') . '. ';
+    return 'https://wa.me/' . $tel . '?text=' . rawurlencode($msg);
+}
+
+// ---------- papelera de pedidos y cotizaciones ----------
+// Los pedidos (orders.jsonl) y las solicitudes de eventos (eventos.jsonl) los escribe el sitio: la comanda
+// nunca los borra. "Eliminar" los anota aquí ("pedido:<clave>" / "evento:<clave>") y dejan de verse y de
+// contar en todo el tablero; "Restaurar" quita la anotación y vuelven tal cual estaban.
+const CMD_PAPELERA = __DIR__ . '/../data/comanda/papelera.json';
+
+function cmd_papelera(): array {
+    if (!is_file(CMD_PAPELERA)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_PAPELERA), true);
+    return is_array($d) ? $d : [];
+}
+
+function cmd_papelera_set(string $tipo, string $key, bool $dentro, string $por): bool {
+    if (!in_array($tipo, ['pedido', 'evento'], true) || preg_match('/\A[a-f0-9]{16}\z/', $key) !== 1) return false;
+    return cmd_json_editar(CMD_PAPELERA, function (array $all) use ($tipo, $key, $dentro, $por) {
+        if ($dentro) $all[$tipo . ':' . $key] = ['por' => $por, 'at' => date('c')];
+        else unset($all[$tipo . ':' . $key]);
         return $all;
     });
 }
