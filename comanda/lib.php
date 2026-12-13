@@ -221,7 +221,8 @@ function cmd_confirmados(): array {
 // null = el pedido no pasó por Mercado Pago (WhatsApp, manual).
 function cmd_pago(array $o): ?array {
     $folio = (string) ($o['folio'] ?? '');
-    if (($o['origen'] ?? '') !== 'pago_en_linea' || preg_match('/\APT-\d{6}-[A-F0-9]{8}\z/', $folio) !== 1) return null;
+    // 'pago_libre' = la liga de monto libre de /pagar/ (presupuestos de WhatsApp): también pasa por Mercado Pago.
+    if (!in_array($o['origen'] ?? '', ['pago_en_linea', 'pago_libre'], true) || preg_match('/\APT-\d{6}-[A-F0-9]{8}\z/', $folio) !== 1) return null;
     require_once __DIR__ . '/../pago/lib.php';
     return ptpg_leer_pedido($folio) ?? ['estado' => 'creado'];
 }
@@ -264,4 +265,179 @@ function cmd_dia_compras(): DateTime {
     $d = new DateTime('thursday this week');
     if ($d < new DateTime('today')) $d->modify('+7 days');
     return $d;
+}
+
+// Texto en minúsculas / recortado sin partir acentos (mbstring no está en todos los PHP).
+function cmd_minus(string $s): string {
+    return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8')
+        : strtr(strtolower($s), ['Á' => 'á', 'É' => 'é', 'Í' => 'í', 'Ó' => 'ó', 'Ú' => 'ú', 'Ñ' => 'ñ', 'Ü' => 'ü']);
+}
+function cmd_corta(string $s, int $n): string {
+    if (function_exists('mb_substr')) return mb_substr($s, 0, $n, 'UTF-8');
+    return preg_match('/\A.{0,' . $n . '}/us', $s, $m) === 1 ? $m[0] : substr($s, 0, $n);
+}
+
+// ---------- fechas de entrega (para el calendario) ----------
+// La fecha de un pedido es texto libre ("viernes 18 de diciembre", "18/12", "2026-12-18", "viernes 31").
+// Devuelve AAAA-MM-DD o null si no se entiende. Manda el dato exacto cuando existe: fecha_iso (registro
+// manual) o la fecha del pedido privado de Mercado Pago.
+function cmd_fecha_iso(array $o, ?array $pago = null): ?string {
+    $valida = function ($s): bool {
+        return is_string($s) && preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $s, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+    };
+    foreach ([$o['fecha_iso'] ?? null, $pago['fecha'] ?? null] as $c) if ($valida($c)) return $c;
+    $t = cmd_minus(trim((string) ($o['fecha'] ?? '')));
+    if ($t === '') return null;
+    try { $ref = new DateTimeImmutable(substr((string) ($o['at'] ?? ''), 0, 10) ?: 'today'); }
+    catch (Throwable $e) { $ref = new DateTimeImmutable('today'); }
+    $MES = ['ene' => 1, 'feb' => 2, 'mar' => 3, 'abr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'ago' => 8, 'sep' => 9, 'set' => 9, 'oct' => 10, 'nov' => 11, 'dic' => 12];
+    $y = null; $mo = null; $d = null;
+    if (preg_match('/(\d{4})-(\d{1,2})-(\d{1,2})/', $t, $m)) {
+        $y = (int) $m[1]; $mo = (int) $m[2]; $d = (int) $m[3];
+    } elseif (preg_match('~(?<!\d)(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?(?!\d)~', $t, $m)) {
+        $d = (int) $m[1]; $mo = (int) $m[2];
+        if (!empty($m[3])) $y = (int) $m[3] + ((int) $m[3] < 100 ? 2000 : 0);
+    } elseif (preg_match('/(?<!\d)(\d{1,2})\s*(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\.?(?:\s*(?:de\s+|del\s+)?(\d{4}))?/u', $t, $m)) {
+        $d = (int) $m[1]; $mo = $MES[$m[2]];
+        if (!empty($m[3])) $y = (int) $m[3];
+    } elseif (preg_match('/(?<![\w$])(\d{1,2})(?![\w:])/u', $t, $m)) {
+        // Solo el número del día ("viernes 31"): el mes del pedido, o el siguiente si ese día ya pasó.
+        $d = (int) $m[1]; $mo = (int) $ref->format('n'); $y = (int) $ref->format('Y');
+        if ($d < (int) $ref->format('j')) { $mo++; if ($mo > 12) { $mo = 1; $y++; } }
+    } else {
+        // Solo el día de la semana ("el sábado"): el primero a partir del pedido.
+        $SEM = ['lun' => 'monday', 'mar' => 'tuesday', 'mié' => 'wednesday', 'mie' => 'wednesday', 'jue' => 'thursday', 'vie' => 'friday', 'sáb' => 'saturday', 'sab' => 'saturday', 'dom' => 'sunday'];
+        if (preg_match('/(lun|mar|mi[ée]|jue|vie|s[áa]b|dom)/u', $t, $m)) {
+            $sig = $ref->modify($SEM[$m[1]] . ' this week');
+            if ($sig < $ref) $sig = $sig->modify('+7 days');
+            return $sig->format('Y-m-d');
+        }
+        return null;
+    }
+    if ($y === null) {
+        $y = (int) $ref->format('Y');
+        // Sin año: si la fecha quedó más de un mes atrás del pedido, es del año siguiente (pedido de dic para ene).
+        if (checkdate($mo, $d, $y) && new DateTimeImmutable(sprintf('%04d-%02d-%02d', $y, $mo, $d)) < $ref->modify('-31 days')) $y++;
+    }
+    return checkdate($mo, $d, $y) ? sprintf('%04d-%02d-%02d', $y, $mo, $d) : null;
+}
+
+// ---------- registro de ingresos ----------
+// El registro empieza con las ventas de diciembre de 2026 (David, 2026-12-13): lo anterior no se captura.
+// Dos fuentes: (1) AUTOMÁTICO, los pagos aprobados de Mercado Pago (se derivan del pedido privado, no se
+// guardan dos veces); (2) MANUAL, los cobros que se capturan aquí (transferencia, efectivo…), que viven en
+// ../data/comanda/ingresos.json — junto a los pedidos, donde el deploy no borra.
+const CMD_INGRESOS = __DIR__ . '/../data/comanda/ingresos.json';
+const CMD_INGRESOS_DESDE = '2026-12-01';
+const CMD_FORMAS = ['transferencia' => 'Transferencia', 'efectivo' => 'Efectivo', 'mercado_pago' => 'Mercado Pago',
+                    'tarjeta' => 'Tarjeta o terminal', 'otro' => 'Otro'];
+
+function cmd_ingresos_manuales(): array {
+    if (!is_file(CMD_INGRESOS)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_INGRESOS), true);
+    return is_array($d) ? array_values(array_filter($d, 'is_array')) : [];
+}
+
+// Lee-modifica-escribe un JSON con candado: dos personas capturando a la vez no se pisan.
+function cmd_json_editar(string $file, callable $fn): bool {
+    cmd_boot();
+    $h = @fopen($file, 'c+');
+    if (!is_resource($h)) return false;
+    flock($h, LOCK_EX);
+    try {
+        $actual = json_decode((string) stream_get_contents($h), true);
+        $json = json_encode($fn(is_array($actual) ? $actual : []), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($json === false) return false;
+        ftruncate($h, 0); rewind($h);
+        return fwrite($h, $json . "\n") !== false;
+    } finally {
+        fflush($h); flock($h, LOCK_UN); fclose($h);
+    }
+}
+function cmd_ingresos_editar(callable $fn): bool {
+    return cmd_json_editar(CMD_INGRESOS, function (array $all) use ($fn) { return array_values($fn(array_values(array_filter($all, 'is_array')))); });
+}
+
+// Alta de un cobro. Devuelve '' si quedó registrado o el motivo por el que no.
+function cmd_ingreso_add(array $in, string $por): string {
+    $fecha = (string) ($in['fecha'] ?? '');
+    if (preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $fecha, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) return 'Elige la fecha del cobro.';
+    if ($fecha < CMD_INGRESOS_DESDE) return 'El registro de ingresos empieza el 1 de diciembre de 2026.';
+    if ($fecha > date('Y-m-d')) return 'La fecha del cobro no puede ser futura.';
+    $monto = is_numeric($in['monto'] ?? null) ? round((float) $in['monto'], 2) : 0.0;
+    if ($monto <= 0 || $monto > 1000000) return 'Escribe el monto cobrado.';
+    $forma = (string) ($in['forma'] ?? '');
+    if (!isset(CMD_FORMAS[$forma])) return 'Elige la forma de pago.';
+    $txt = function ($k, $n) use ($in) { return cmd_corta(strip_tags(trim((string) ($in[$k] ?? ''))), $n); };
+    $pedido = (string) ($in['pedido'] ?? '');
+    $rec = [
+        'id' => bin2hex(random_bytes(6)), 'fecha' => $fecha, 'monto' => $monto, 'forma' => $forma,
+        'concepto' => $txt('concepto', 160), 'cliente' => $txt('cliente', 120), 'folio' => $txt('folio', 24),
+        'pedido' => preg_match('/\A[a-f0-9]{16}\z/', $pedido) === 1 ? $pedido : '',
+        'nota' => $txt('nota', 200), 'por' => $por, 'at' => date('c'),
+    ];
+    if ($rec['concepto'] === '' && $rec['cliente'] === '') return 'Escribe el concepto o el cliente.';
+    return cmd_ingresos_editar(function (array $all) use ($rec) { $all[] = $rec; return $all; }) ? '' : 'No se pudo guardar. Inténtalo de nuevo.';
+}
+
+function cmd_ingreso_del(string $id): void {
+    if (preg_match('/\A[a-f0-9]{12}\z/', $id) !== 1) return;
+    cmd_ingresos_editar(function (array $all) use ($id) {
+        return array_filter($all, function ($r) use ($id) { return ($r['id'] ?? '') !== $id; });
+    });
+}
+
+// Ingreso automático de un pedido pagado por Mercado Pago (null si no aplica o es anterior al registro).
+// El monto es lo que pagó el cliente: la comisión de Mercado Pago se descuenta aparte, no aquí.
+function cmd_ingreso_auto(array $o, ?array $pago): ?array {
+    if ($pago === null || ($pago['estado'] ?? '') !== 'pagado') return null;
+    $cuando = (string) ($pago['pagado_en'] ?? ($o['at'] ?? ''));
+    try { $fecha = (new DateTime($cuando))->setTimezone(new DateTimeZone('America/Mexico_City'))->format('Y-m-d'); }
+    catch (Throwable $e) { return null; }
+    if ($fecha < CMD_INGRESOS_DESDE) return null;
+    $primero = preg_replace('/\s*\(\$[\d,\.]+\)\s*$/', '', (string) (((array) ($o['items'] ?? []))[0] ?? 'Pedido'));
+    return [
+        'id' => 'mp-' . ($o['folio'] ?? ''), 'fecha' => $fecha, 'monto' => (float) ($pago['cobro'] ?? 0), 'forma' => 'mercado_pago',
+        'concepto' => (($pago['tipo'] ?? '') === 'anticipo' ? 'Anticipo · ' : '') . $primero, 'cliente' => (string) ($o['nombre'] ?? ''),
+        'folio' => (string) ($o['folio'] ?? ''), 'pedido' => cmd_key($o), 'nota' => '', 'por' => 'Mercado Pago', 'auto' => true,
+    ];
+}
+
+// ---------- entregas: horario y punto en el mapa ----------
+// Por pedido (clave cmd_key): hora y ventana de entrega, dirección o referencia y el punto marcado en el mapa.
+// Vive en ../data/comanda/entregas.json. La hora REAL de entrega no se captura aquí: es el momento en que
+// el pedido se marca "entregada" (estado.json), y contra eso se mide la puntualidad.
+const CMD_ENTREGAS = __DIR__ . '/../data/comanda/entregas.json';
+
+function cmd_entregas(): array {
+    if (!is_file(CMD_ENTREGAS)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_ENTREGAS), true);
+    return is_array($d) ? $d : [];
+}
+
+// Guarda solo los campos que llegan (hora, hasta, direccion, lat+lng); lo demás del pedido se conserva.
+function cmd_entrega_set(string $key, array $in, string $por): bool {
+    if (preg_match('/\A[a-f0-9]{16}\z/', $key) !== 1) return false;
+    $cambio = [];
+    foreach (['hora', 'hasta'] as $k) {
+        if (!array_key_exists($k, $in)) continue;
+        $v = trim((string) $in[$k]);
+        if ($v !== '' && preg_match('/\A([01]\d|2[0-3]):[0-5]\d\z/', $v) !== 1) return false;
+        $cambio[$k] = $v;
+    }
+    if (array_key_exists('direccion', $in)) $cambio['direccion'] = cmd_corta(strip_tags(trim((string) $in['direccion'])), 160);
+    if (array_key_exists('lat', $in) && array_key_exists('lng', $in) && (string) $in['lat'] !== '' && (string) $in['lng'] !== '') {
+        if (!is_numeric($in['lat']) || !is_numeric($in['lng'])) return false;
+        $lat = round((float) $in['lat'], 6); $lng = round((float) $in['lng'], 6);
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) return false;
+        $cambio['lat'] = $lat; $cambio['lng'] = $lng;
+    }
+    if (!empty($in['quitar_punto'])) { $cambio['lat'] = null; $cambio['lng'] = null; }
+    if (!$cambio) return true;
+    return cmd_json_editar(CMD_ENTREGAS, function (array $all) use ($key, $cambio, $por) {
+        $r = array_merge(is_array($all[$key] ?? null) ? $all[$key] : [], $cambio, ['por' => $por, 'at' => date('c')]);
+        if (($r['lat'] ?? null) === null) unset($r['lat'], $r['lng']);
+        $all[$key] = $r;
+        return $all;
+    });
 }
