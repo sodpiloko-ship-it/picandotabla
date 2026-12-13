@@ -14,7 +14,11 @@ if (preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $mes) !== 1) $mes = date('Y-m');
 
 function cmd_volver(string $mes, string $aviso = ''): void {
     if ($aviso !== '') { cmd_session(); $_SESSION['cmd_aviso'] = $aviso; }
-    header('Location: ./' . ($mes !== date('Y-m') ? '?mes=' . $mes : ''));
+    $q = [];
+    if ($mes !== date('Y-m')) $q['mes'] = $mes;
+    $ficha = (string) ($_POST['vuelve'] ?? '');   // la acción salió de la ficha de un pedido: se regresa a ella
+    if (preg_match('/\A[a-f0-9]{16}\z/', $ficha) === 1) $q['pedido'] = $ficha;
+    header('Location: ./' . ($q ? '?' . http_build_query($q) : ''));
     exit;
 }
 
@@ -290,6 +294,10 @@ td.m, th.m { text-align: right; white-space: nowrap; }
 td .peq, td .tipo { display: block; }
 td b, td .fuerte { color: var(--ink); font-weight: 500; }
 tr.pagado td:first-child { box-shadow: inset 2px 0 0 var(--verde); }
+tr[data-ficha] { cursor: pointer; }
+.enlace { color: var(--ink); text-decoration: underline; text-decoration-color: var(--vino); text-underline-offset: 4px; }
+.enlace:hover { color: var(--vino-txt); }
+.total-caja { border-top: 1px solid var(--line2); margin-top: 4px; padding-top: 12px; }
 tr.total td { font-weight: 600; border-bottom: 0; color: var(--ink); border-top: 1px solid var(--line2); }
 .monto { font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: -.02em; }
 .monto.pos { color: var(--verde); }
@@ -384,6 +392,7 @@ label.c > :is(input, select, textarea) { width: 100%; }
 .guardado.mal { color: var(--vino-txt); }
 .pista-mapa { margin-bottom: 10px; }
 .pista-mapa.on { color: var(--vino-txt); }
+@media (min-width: 981px) { .caja.doble { grid-column: span 2; } }
 @media (max-width: 980px) { .reparto { grid-template-columns: 1fr; } .caja.mapa { position: static; } #mapa { height: 52vh; } }
 @media (max-width: 760px) {
   .cabecera { position: static; }
@@ -500,7 +509,7 @@ foreach ($orders as $o) {
     if (isset($papelera['pedido:' . $key])) { $basura['pedido'][] = $o; continue; }
     $filas[$key] = [
         'o' => $o, 'key' => $key, 'estado' => $estado, 'pago' => $pago, 'cod' => $cod,
-        'dia' => $at ? $at->format('Y-m-d') : '', 'hora' => $at ? $at->format('H:i') : '',
+        'dia' => $at ? $at->format('Y-m-d') : '', 'rhora' => $at ? $at->format('H:i') : '',
         'total' => (float) ($o['total'] ?? 0), 'entrega' => cmd_fecha_iso($o, $pago),
         // Venta = pedido confirmado, entregado o ya pagado en línea (un carrito sin pagar no es venta).
         'venta' => ($estado !== 'nueva' || $cod === 'pagado') && $cod !== 'reembolsado',
@@ -602,6 +611,10 @@ $gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
       . '&details=' . rawurlencode('Lista completa en https://picandotabla.com/comanda/');
 
 $oculto = '<input type="hidden" name="csrf" value="' . cmd_esc($csrf) . '"><input type="hidden" name="mes" value="' . cmd_esc($mes) . '">';
+// Ficha de una orden: ?pedido=<clave>. Si no existe (o está en la papelera) se muestra el tablero normal.
+$detalle = $filas[(string) ($_GET['pedido'] ?? '')] ?? null;
+if ($detalle) $oculto .= '<input type="hidden" name="vuelve" value="' . cmd_esc($detalle['key']) . '">';
+$fichaUrl = function (string $key) use ($mes): string { return './?' . http_build_query(($mes !== date('Y-m') ? ['mes' => $mes] : []) + ['pedido' => $key]); };
 $formas = '';
 foreach (CMD_FORMAS as $v => $t) $formas .= '<option value="' . cmd_esc($v) . '">' . cmd_esc($t) . '</option>';
 $quienOpts = function (string $sel): string {
@@ -627,6 +640,7 @@ cmd_head('Comanda · ' . $c['brand'], true);
 <header class="cabecera">
   <nav class="nav">
     <div class="marca-app"><?= cmd_esc($c['brand']) ?></div>
+    <?php if ($detalle): ?><a class="chip" href="./<?= $mes !== date('Y-m') ? '?mes=' . cmd_esc($mes) : '' ?>">‹ Volver a pedidos</a><?php else: ?>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" type="button" data-vista="pedidos" aria-selected="true">Pedidos</button>
       <button class="tab" role="tab" type="button" data-vista="calendario" aria-selected="false">Calendario</button>
@@ -634,6 +648,7 @@ cmd_head('Comanda · ' . $c['brand'], true);
       <button class="tab" role="tab" type="button" data-vista="dinero" aria-selected="false">Dinero</button>
       <button class="tab" role="tab" type="button" data-vista="papelera" aria-selected="false">Papelera<?php $nBasura = array_sum(array_map('count', $basura)); echo $nBasura ? ' (' . $nBasura . ')' : ''; ?></button>
     </div>
+    <?php endif; ?>
     <div class="der">
       <span class="k">Al <?= cmd_esc(cmd_f($hoy)) ?></span>
       <input id="fMes" type="month" value="<?= cmd_esc($mes) ?>" aria-label="Mes">
@@ -659,6 +674,128 @@ if (is_array($vinc)):
 </section>
 <?php endif; ?>
 
+<?php if ($detalle):
+    // ============================ FICHA DE UNA ORDEN ============================
+    $f = $detalle; $o = $f['o']; $pago = $f['pago']; $k = $f['key'];
+    $pill = $pago !== null ? cmd_pago_pill($pago) : null;
+    $entro = round($f['cobrado'] - (float) $f['comision'], 2);
+    $cobros = array_values(array_filter($ingresos, function ($i) use ($k) { return (string) ($i['pedido'] ?? '') === $k; }));
+    $wa = cmd_wa_link($o, $pago);
+    $cuandoEstado = '';
+    if (!empty($estados[$k]['at'])) {
+        try { $ce = (new DateTime((string) $estados[$k]['at']))->setTimezone($MX); $cuandoEstado = cmd_f($ce->format('Y-m-d'), 'dia') . ' ' . $ce->format('H:i'); } catch (Throwable $t) {}
+    }
+    $volver = './' . ($mes !== date('Y-m') ? '?mes=' . $mes : '');
+?>
+<div class="titulo-sec">
+  <h2><?= cmd_esc(($o['nombre'] ?? '') ?: 'Sin nombre') ?></h2>
+  <span class="k"><?= cmd_esc(trim(($o['folio'] ?? '') . ' · ' . $origenTxt($o) . ' · recibido el ' . ($f['dia'] !== '' ? cmd_f($f['dia'], 'dia') : '—') . ' ' . $f['rhora'], ' ·')) ?></span>
+</div>
+
+<section class="kpis">
+<?php
+echo $kpi('Estado', ucfirst($f['estado']), $cuandoEstado !== '' ? 'Desde ' . $cuandoEstado : 'Sin confirmar todavía', ['nueva' => 'neg', 'confirmada' => 'warn', 'entregada' => 'pos'][$f['estado']] ?? '')
+   . $kpi('Total', cmd_dinero($f['total']), $pl(count((array) ($o['items'] ?? [])), 'renglón', 'renglones'))
+   . $kpi('Entró', cmd_dinero($entro), $f['comision'] === null ? 'Comisión por confirmar' : ($f['comision'] > 0 ? 'Ya sin comisión de ' . cmd_dinero($f['comision']) : ($f['cobrado'] > 0 ? 'Sin comisión' : 'Aún no se cobra')), $entro > 0 ? 'pos' : '')
+   . $kpi('Falta cobrar', cmd_dinero($f['falta']), $f['falta'] > 0 ? 'Por registrar' : 'Nada pendiente', $f['falta'] > 0 ? 'warn' : '')
+   . $kpi('Entrega', $f['entrega'] !== null ? cmd_f($f['entrega'], 'dia') : 'Sin fecha', $f['hora'] !== '' ? 'A las ' . $f['hora'] . ($f['hasta'] !== '' ? '–' . $f['hasta'] : '') : 'Sin hora pactada', $f['entrega'] === null ? 'warn' : '');
+?>
+</section>
+
+<section class="fila">
+  <div class="caja">
+    <h2>Pedido</h2>
+<?php
+foreach ((array) ($o['items'] ?? []) as $it) {
+    $precio = preg_match('/\((\$[\d,\.]+)\)\s*$/', (string) $it, $mm) ? $mm[1] : '';
+    echo '<div class="renglon"><div>' . cmd_esc($sinPrecio($it)) . '</div><div class="der num">' . cmd_esc($precio) . '</div></div>';
+}
+echo '<div class="renglon total-caja"><div><b>Total</b></div><div class="der num"><b>' . cmd_dinero($f['total']) . '</b></div></div>';
+if (!empty($o['notas'])) echo '<div class="nota" style="margin-top:12px"><span class="k" style="display:block;margin-bottom:2px">Lo que escribió el cliente</span>' . cmd_esc((string) $o['notas']) . '</div>';
+?>
+  </div>
+  <div class="caja">
+    <h2>Cliente</h2>
+    <div class="renglon"><div>Nombre</div><div class="der"><b><?= cmd_esc(($o['nombre'] ?? '') ?: 'Sin nombre') ?></b></div></div>
+    <div class="renglon"><div>WhatsApp</div><div class="der num"><?= cmd_esc(($o['whatsapp'] ?? '') ?: '—') ?></div></div>
+    <div class="renglon"><div>Zona</div><div class="der"><?= cmd_esc(($o['zona'] ?? '') ?: '—') ?></div></div>
+    <div class="renglon"><div>Fecha que pidió</div><div class="der"><?= cmd_esc(($o['fecha'] ?? '') ?: '—') ?></div></div>
+    <div class="renglon"><div>Folio</div><div class="der num"><?= cmd_esc(($o['folio'] ?? '') ?: '—') ?></div></div>
+    <div class="renglon"><div>Origen</div><div class="der"><?= cmd_esc($origenTxt($o)) ?></div></div>
+    <?php if ($wa): ?><div class="acc" style="margin-top:12px"><a class="chip wa" target="_blank" rel="noopener" href="<?= cmd_esc($wa) ?>">Escribirle por WhatsApp</a></div><?php endif; ?>
+  </div>
+  <div class="caja">
+    <h2>Pago</h2>
+<?php
+if ($pill) echo '<p style="margin-bottom:10px"><span class="et ' . cmd_esc($pill[0]) . '">' . cmd_esc(preg_replace('/^[^\p{L}\p{N}$]+/u', '', $pill[1])) . '</span></p>';
+elseif (!$cobros) echo '<p class="peq" style="margin-bottom:10px">Sin pago en línea. Se cobra por transferencia o efectivo.</p>';
+if ($pago !== null && ($pago['estado'] ?? '') === 'pagado') {
+    $cuandoPago = '';
+    try { $cp = (new DateTime((string) ($pago['pagado_en'] ?? '')))->setTimezone($MX); $cuandoPago = cmd_f($cp->format('Y-m-d'), 'dia') . ' ' . $cp->format('H:i'); } catch (Throwable $t) {}
+    echo '<div class="renglon"><div>Pagó en línea</div><div class="der num">' . cmd_dinero((float) ($pago['cobro'] ?? 0)) . '<span class="peq">' . cmd_esc($cuandoPago) . '</span></div></div>';
+    if (!empty($pago['metodo'])) echo '<div class="renglon"><div>Método</div><div class="der">' . cmd_esc((string) $pago['metodo']) . '</div></div>';
+    echo '<div class="renglon"><div>Comisión de Mercado Pago</div><div class="der num neg">' . ($f['comision'] === null ? 'por confirmar' : '−' . cmd_dinero((float) $f['comision'])) . '</div></div>';
+}
+foreach ($cobros as $i) {
+    if (!empty($i['auto'])) continue;
+    echo '<div class="renglon"><div>Cobro capturado<span class="peq">' . cmd_esc(cmd_f((string) $i['fecha'], 'dia') . ' · ' . (CMD_FORMAS[$i['forma'] ?? ''] ?? '') . (($i['quien'] ?? '') !== '' ? ' · lo recibió ' . $i['quien'] : '')) . '</span></div>'
+       . '<div class="der num">' . cmd_dinero((float) $i['monto']) . '</div></div>';
+}
+echo '<div class="renglon total-caja"><div><b>Entró</b></div><div class="der num pos"><b>' . cmd_dinero($entro) . '</b></div></div>';
+if ($f['falta'] > 0) {
+    echo '<form method="post" class="cobro" style="border-top:0;margin-top:6px"><input type="hidden" name="accion" value="ingreso">' . $oculto
+       . '<input type="hidden" name="pedido" value="' . cmd_esc($k) . '">'
+       . '<p class="peq warn" style="margin-bottom:6px">Falta registrar ' . cmd_dinero($f['falta']) . '</p>'
+       . '<div class="barra"><input name="monto" type="number" step="0.01" min="1" required value="' . cmd_esc(rtrim(rtrim(number_format($f['falta'], 2, '.', ''), '0'), '.')) . '" aria-label="Monto cobrado">'
+       . '<select name="forma" aria-label="Forma de pago">' . $formas . '</select>'
+       . '<select name="quien" aria-label="Quién lo recibió">' . $quienOpts($soy) . '</select>'
+       . '<input name="fecha" type="date" required value="' . cmd_esc($hoy) . '" min="' . CMD_INGRESOS_DESDE . '" max="' . cmd_esc($hoy) . '" aria-label="Fecha del cobro">'
+       . '<button class="boton">Registrar cobro</button></div></form>';
+}
+?>
+  </div>
+</section>
+
+<section class="fila">
+  <div class="caja doble">
+    <h2>Entrega e indicaciones</h2>
+    <form method="post" class="forma" style="margin-top:0">
+      <input type="hidden" name="accion" value="entrega"><?= $oculto ?><input type="hidden" name="key" value="<?= cmd_esc($k) ?>">
+      <label class="c"><span>Quién recibe</span><input name="destinatario" maxlength="120" value="<?= cmd_esc($f['destinatario']) ?>"></label>
+      <label class="c"><span>Hora</span><input type="time" name="hora" value="<?= cmd_esc($f['hora']) ?>"></label>
+      <label class="c"><span>Hasta</span><input type="time" name="hasta" value="<?= cmd_esc($f['hasta']) ?>"></label>
+      <label class="c ancho"><span>Dirección de entrega</span><input name="direccion" maxlength="200" value="<?= cmd_esc($f['direccion']) ?>"></label>
+      <label class="c ancho"><span>Indicaciones para armar el pedido</span><textarea name="indicaciones" rows="5" maxlength="800"><?= cmd_esc($f['indicaciones']) ?></textarea></label>
+      <label class="c ancho"><span>Mensaje de la tarjeta</span><textarea name="tarjeta" rows="5" maxlength="800"><?= cmd_esc($f['tarjeta']) ?></textarea></label>
+      <div><button class="boton">Guardar</button></div>
+    </form>
+<?php
+if ($f['lat'] !== null) echo '<div class="acc" style="margin-top:12px"><a class="chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=' . $f['lat'] . ',' . $f['lng'] . '">Cómo llegar al punto marcado</a></div>';
+if ($f['estado'] === 'entregada' && $f['real'] !== '') {
+    echo '<p class="peq" style="margin-top:12px">Entregada el ' . cmd_esc(cmd_f(substr($f['real'], 0, 10), 'dia')) . ' a las <b class="num">' . cmd_esc(substr($f['real'], 11)) . '</b> '
+       . ($f['tarde'] === null ? '' : ($f['tarde'] === 0 ? '<span class="et p-pagado">A tiempo</span>' : '<span class="et nueva">' . (int) $f['tarde'] . ' min tarde</span>')) . '</p>';
+}
+?>
+  </div>
+  <div class="caja">
+    <h2>Estado</h2>
+    <p><span class="et <?= cmd_esc($f['estado']) ?>"><?= cmd_esc($f['estado']) ?></span></p>
+    <p class="peq" style="margin:6px 0 14px"><?= $cuandoEstado !== '' ? 'Marcada por ' . cmd_esc((string) ($estados[$k]['por'] ?? '')) . ' el ' . cmd_esc($cuandoEstado) : 'Aún nadie la ha confirmado.' ?></p>
+    <div class="acc">
+<?php
+foreach (['confirmada' => 'Confirmar', 'entregada' => 'Entregada', 'nueva' => 'Volver a nueva'] as $val => $lbl) {
+    if ($val === $f['estado']) continue;
+    echo '<form method="post"><input type="hidden" name="accion" value="estado">' . $oculto
+       . '<input type="hidden" name="key" value="' . cmd_esc($k) . '"><input type="hidden" name="estado" value="' . cmd_esc($val) . '">'
+       . '<button class="' . ($val === 'nueva' ? 'chip' : 'boton') . '">' . cmd_esc($lbl) . '</button></form>';
+}
+echo '<form method="post" onsubmit="return confirm(\'¿Mandar este pedido a la papelera? Se puede restaurar.\')"><input type="hidden" name="accion" value="eliminar">' . $oculto
+   . '<input type="hidden" name="tipo" value="pedido"><input type="hidden" name="key" value="' . cmd_esc($k) . '"><button class="chip borra">Eliminar</button></form>';
+?>
+    </div>
+  </div>
+</section>
+<?php else: ?>
 <div class="titulo-sec">
   <h2><?= cmd_esc(cmd_mes_txt($mes)) ?></h2>
   <span class="k">Ventas, ingresos y calendario del mes. Los pedidos sin entregar se ven siempre.</span>
@@ -814,10 +951,10 @@ foreach ($filas as $f) {
     $o = $f['o']; $pago = $f['pago'];
     $pill = $pago !== null ? cmd_pago_pill($pago) : null;
     $txt = cmd_minus(implode(' ', [$o['nombre'] ?? '', $o['whatsapp'] ?? '', $o['zona'] ?? '', $o['folio'] ?? '', $o['fecha'] ?? '', implode(' ', (array) ($o['items'] ?? [])), $o['notas'] ?? '']));
-    echo '<tr class="' . ($f['cod'] === 'pagado' ? 'pagado' : '') . '" data-estado="' . cmd_esc($f['estado']) . '" data-pago="' . cmd_esc($f['cod']) . '" data-falta="' . ($f['falta'] > 0 ? '1' : '') . '" data-pagado="' . (($f['cod'] === 'pagado' || ($f['venta'] && $f['falta'] <= 0 && $f['cobrado'] > 0)) ? '1' : '') . '" data-txt="' . cmd_esc($txt) . '">'
-       . '<td><span class="fuerte">' . cmd_esc($f['dia'] !== '' ? cmd_f($f['dia']) : '—') . '</span> <span class="peq">' . cmd_esc($f['hora']) . '</span>'
+    echo '<tr class="' . ($f['cod'] === 'pagado' ? 'pagado' : '') . '" data-ficha="' . cmd_esc($fichaUrl($f['key'])) . '" data-estado="' . cmd_esc($f['estado']) . '" data-pago="' . cmd_esc($f['cod']) . '" data-falta="' . ($f['falta'] > 0 ? '1' : '') . '" data-pagado="' . (($f['cod'] === 'pagado' || ($f['venta'] && $f['falta'] <= 0 && $f['cobrado'] > 0)) ? '1' : '') . '" data-txt="' . cmd_esc($txt) . '">'
+       . '<td><span class="fuerte">' . cmd_esc($f['dia'] !== '' ? cmd_f($f['dia']) : '—') . '</span> <span class="peq">' . cmd_esc($f['rhora']) . '</span>'
        . '<span class="tipo">' . cmd_esc($origenTxt($o)) . '</span></td>'
-       . '<td><b>' . cmd_esc($o['nombre'] ?: 'Sin nombre') . '</b>'
+       . '<td><b><a class="enlace" href="' . cmd_esc($fichaUrl($f['key'])) . '">' . cmd_esc($o['nombre'] ?: 'Sin nombre') . '</a></b>'
        . (!empty($o['whatsapp']) ? '<span class="peq num">' . cmd_esc($o['whatsapp']) . '</span>' : '')
        . (!empty($o['zona']) ? '<span class="peq">' . cmd_esc($o['zona']) . '</span>' : '') . '</td>'
        . '<td>' . implode('<br>', array_map('cmd_esc', (array) ($o['items'] ?? [])))
@@ -1022,6 +1159,7 @@ foreach ($ruta as $f) {
     }
     echo '<div class="acc">'
        . '<button class="chip" name="accion" value="entrega">Guardar</button>'
+       . '<a class="chip" href="' . cmd_esc($fichaUrl($k)) . '">Ver pedido</a>'
        . '<button class="chip" type="button" data-marcar>' . ($punto ? 'Mover punto' : 'Marcar en el mapa') . '</button>'
        . '<a class="chip" data-llegar target="_blank" rel="noopener"' . ($punto ? ' href="https://www.google.com/maps/dir/?api=1&amp;destination=' . $f['lat'] . ',' . $f['lng'] . '"' : ' hidden') . '>Cómo llegar</a>'
        . ($wa ? '<a class="chip wa" target="_blank" rel="noopener" href="' . cmd_esc($wa) . '">WhatsApp</a>' : '')
@@ -1266,6 +1404,7 @@ foreach (['ingreso' => 'Ingresos', 'gasto' => 'Gastos'] as $tipo => $titulo) {
 ?>
 </div>
 
+<?php endif; ?>
 <details class="caja panel">
   <summary>Accesos: crear vínculo para que alguien ponga su contraseña</summary>
   <form method="post" class="forma" style="max-width:720px">
@@ -1286,6 +1425,23 @@ foreach (['ingreso' => 'Ingresos', 'gasto' => 'Gastos'] as $tipo => $titulo) {
 </details>
 <p class="peq" style="text-align:center">Comanda de <?= cmd_esc($c['brand']) ?> · <?= cmd_esc($yo) ?> · los pedidos se guardan solo en este servidor.</p>
 </main>
+<?php if ($detalle): ?>
+<script>
+(function () {
+  var raiz = document.documentElement, bt = document.getElementById('tema');
+  function rotulo() { bt.textContent = raiz.dataset.tema === 'claro' ? 'Oscuro' : 'Claro'; }
+  bt.addEventListener('click', function () {
+    raiz.dataset.tema = raiz.dataset.tema === 'claro' ? 'oscuro' : 'claro';
+    try { localStorage.setItem('pt-tema', raiz.dataset.tema); } catch (e) {}
+    rotulo();
+  });
+  rotulo();
+  // Al volver al tablero se conserva lo que se estaba viendo.
+  try { sessionStorage.setItem('pt-volver', '1'); } catch (e) {}
+  document.getElementById('fMes').addEventListener('change', function () { if (this.value) location.href = './?mes=' + encodeURIComponent(this.value); });
+})();
+</script>
+<?php else: ?>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -1501,7 +1657,14 @@ foreach (['ingreso' => 'Ingresos', 'gasto' => 'Gastos'] as $tipo => $titulo) {
   pintarRuta(false);
 
   $('fMes').addEventListener('change', function () { if (this.value) { volvere(); location.href = './?mes=' + encodeURIComponent(this.value); } });
+  // Clic en una orden (fuera de sus botones y campos) abre su ficha.
+  $('filas').addEventListener('click', function (ev) {
+    if (ev.target.closest('a, button, input, select, textarea, summary, label, form, details')) return;
+    var tr = ev.target.closest('tr[data-ficha]');
+    if (tr) { volvere(); location.href = tr.dataset.ficha; }
+  });
   vista(S.vista); pintar();
 })();
 </script>
+<?php endif; ?>
 </body></html>

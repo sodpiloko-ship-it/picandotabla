@@ -19,6 +19,11 @@ return [
         'jesicka623@gmail.com'      => 'Jessica',
         'contacto@picandotabla.com' => 'Jessica',
     ],
+    // Puente (comanda/api.php): agente => huella SHA-256 de su llave. La huella no sirve para entrar; la llave
+    // vive solo con el agente. Se crean con: python -m pato_brain.picandotabla_comanda --nueva-llave <agente>
+    'puentes' => [
+        'pato' => '53c4444bdc8ebee6b8178ae94f42e232ec5787b2184ba243dbb2c33e1bf4b4b9',
+    ],
     // Respaldo del magic-link por Telegram: correo -> chat_id ('default' = el chat_id de secrets/telegram.json).
     'telegram' => [
         'sodpiloko@gmail.com'  => 'default',

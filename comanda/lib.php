@@ -776,3 +776,53 @@ function cmd_reset_usar(string $token, string $nueva): bool {
     @file_put_contents(CMD_DATA . '/accesos.log', date('c') . ' restaurar_usado ' . $email . "\n", FILE_APPEND | LOCK_EX);
     return true;
 }
+
+// ---------- puente (API con llave para agentes: comanda/api.php) ----------
+// config 'puentes' = nombre del agente => huella SHA-256 de su llave. La llave es aleatoria de 256 bits:
+// su huella no permite adivinarla, por eso puede vivir en el repo; la llave solo la tiene el agente.
+function cmd_puente_actor(string $llave): ?string {
+    if (strlen($llave) < 32) return null;
+    $h = hash('sha256', $llave);
+    foreach ((array) (cmd_cfg()['puentes'] ?? []) as $actor => $huella) {
+        if (is_string($huella) && strlen($huella) === 64 && hash_equals($huella, $h)) return (string) $actor;
+    }
+    return null;
+}
+
+function cmd_fecha_larga(string $iso): string {
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $iso);
+    if ($d === false) return $iso;
+    $dias = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+    $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    return $dias[(int) $d->format('N')] . ' ' . (int) $d->format('j') . ' de ' . $meses[(int) $d->format('n')];
+}
+
+// Un pedido completo, como lo entrega el puente: datos del cliente, estado, pago, entrega e indicaciones.
+function cmd_pedido_vista(array $o, array $estados, array $entregas): array {
+    $key = cmd_key($o);
+    $pago = cmd_pago($o);
+    $en = is_array($entregas[$key] ?? null) ? $entregas[$key] : [];
+    $s = function ($v): string { return is_scalar($v) ? (string) $v : ''; };
+    return [
+        'key' => $key, 'folio' => $s($o['folio'] ?? ''), 'recibido' => $s($o['at'] ?? ''),
+        'nombre' => $s($o['nombre'] ?? ''), 'whatsapp' => $s($o['whatsapp'] ?? ''), 'zona' => $s($o['zona'] ?? ''),
+        'items' => array_values(array_map($s, (array) ($o['items'] ?? []))), 'notas' => $s($o['notas'] ?? ''),
+        'total' => (float) ($o['total'] ?? 0), 'origen' => $s($o['origen'] ?? '') ?: 'sitio web',
+        'estado' => cmd_estado_de($estados, $key),
+        'estado_por' => $s($estados[$key]['por'] ?? ''), 'estado_cuando' => $s($estados[$key]['at'] ?? ''),
+        'fecha_escrita' => $s($o['fecha'] ?? ''), 'fecha_entrega' => cmd_fecha_iso($o, $pago),
+        'pago' => $pago === null ? null : [
+            'estado' => $s($pago['estado'] ?? 'creado'), 'tipo' => $s($pago['tipo'] ?? ''), 'cobro' => (float) ($pago['cobro'] ?? 0),
+            'neto' => is_numeric($pago['neto'] ?? null) ? (float) $pago['neto'] : null,
+            'comision' => is_numeric($pago['comision'] ?? null) ? (float) $pago['comision'] : null,
+            'pagado_en' => $s($pago['pagado_en'] ?? ''), 'metodo' => $s($pago['metodo'] ?? ''),
+        ],
+        'entrega' => [
+            'hora' => $s($en['hora'] ?? ''), 'hasta' => $s($en['hasta'] ?? ''), 'destinatario' => $s($en['destinatario'] ?? ''),
+            'direccion' => $s($en['direccion'] ?? ''), 'indicaciones' => $s($en['indicaciones'] ?? ''), 'tarjeta' => $s($en['tarjeta'] ?? ''),
+            'lat' => isset($en['lat'], $en['lng']) ? (float) $en['lat'] : null, 'lng' => isset($en['lat'], $en['lng']) ? (float) $en['lng'] : null,
+            'actualizado_por' => $s($en['por'] ?? ''), 'actualizado' => $s($en['at'] ?? ''),
+        ],
+        'ver' => rtrim((string) (cmd_cfg()['base'] ?? 'https://picandotabla.com/comanda'), '/') . '/?pedido=' . $key,
+    ];
+}

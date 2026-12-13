@@ -67,6 +67,41 @@ se ven siempre, sea cual sea el mes.
   cuentan los movimientos posteriores. Los traspasos entre personas aún no existen: se corrigen
   con un corte nuevo.
 
+## Puente: cómo lee y escribe un agente (PATO, TOD, WhatsApp)
+
+**Dónde vive el registro.** Todo está en el servidor del sitio, en `public_html/data/`: el pedido
+en `orders.jsonl` (lo escribe el sitio y no se edita) y lo que se le anota después —quién recibe,
+dirección, indicaciones, tarjeta, hora, punto del mapa— en `data/comanda/entregas.json`, por la
+clave del pedido. No hay copia en ningún otro lado: la comanda web y el puente leen y escriben
+esos mismos archivos con las mismas funciones (`lib.php`).
+
+**El puente** es `comanda/api.php`. Cada agente tiene su llave; en `config.php` (`puentes`) solo
+está la huella SHA-256 de cada una. Se manda en la cabecera `X-Comanda-Llave` (o
+`Authorization: Bearer`). Las respuestas son JSON; los fallos de llave cuentan para el freno de
+seguridad. Cada escritura queda en `data/comanda/puente.log` y en el pedido («actualizado por
+puente:tod»).
+
+| Llamada | Qué hace |
+| --- | --- |
+| `GET api.php?r=ping` | prueba la llave |
+| `GET api.php?r=pedidos&q=texto&estado=&desde=AAAA-MM-DD&limite=50` | busca por nombre, WhatsApp, folio, producto o zona |
+| `GET api.php?r=pedido&folio=PT-…` (o `&key=…`) | un pedido completo: cliente, productos, estado, pago, entrega, indicaciones, tarjeta y su vínculo a la ficha |
+| `POST api.php?r=entrega` | anota en un pedido: `destinatario`, `direccion`, `indicaciones`, `tarjeta`, `hora`, `hasta` (solo cambia los campos que vienen) |
+| `POST api.php?r=estado` | `estado`: `nueva`, `confirmada` o `entregada` |
+| `POST api.php?r=pedido` | registra un pedido cerrado por WhatsApp: `nombre`, `items[]`, `whatsapp`, `zona`, `fecha` (AAAA-MM-DD), `total`, `notas`, `confirmado`, `idem` (evita duplicar si se reintenta) |
+
+Los `POST` llevan JSON y nombran el pedido con `folio` o `key`. El puente no borra nada ni toca
+dinero (cobros, gastos, cortes): eso sigue siendo de la comanda web.
+
+**Llaves.** `python -m pato_brain.picandotabla_comanda --nueva-llave tod` (en PATO) crea la llave
+de un agente, la guarda en `secrets/picandotabla-comanda.json` y muestra su huella; la huella se
+agrega a `puentes` en `config.php` y se publica. Para retirar un agente se borra su renglón.
+El cliente de PATO es `pato_brain/picandotabla_comanda.py` (`--buscar`, `--ver`, `--anotar`).
+
+**Ficha de una orden.** `comanda/?pedido=<clave>` (clic en cualquier pedido): pedido, cliente,
+pago con lo que entró, entrega e indicaciones editables y estado. El puente devuelve ese vínculo
+en el campo `ver`.
+
 ## Pagos: la comanda se reconcilia sola con Mercado Pago
 
 Un pedido en línea se marca pagado cuando llega el aviso de Mercado Pago o cuando el cliente
