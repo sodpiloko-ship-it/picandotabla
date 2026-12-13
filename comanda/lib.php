@@ -721,27 +721,38 @@ function cmd_claves(): array {
     return is_array($d) ? $d : [];
 }
 
-// Pide el vínculo. No dice si el correo existe (misma respuesta siempre) y no manda más de uno cada 5 minutos.
+const CMD_RESET_HORAS = 24;
+
+// Crea un vínculo de un solo uso para ese correo y lo devuelve (null si el correo no está en la lista).
+function cmd_reset_crear(string $email): ?string {
+    $email = strtolower(trim($email));
+    if (!cmd_is_allowed($email)) return null;
+    $token = bin2hex(random_bytes(24));
+    $ahora = time();
+    $ok = cmd_json_editar(CMD_RESET, function (array $all) use ($email, $token, $ahora) {
+        foreach ($all as $h => $r) if (!is_array($r) || (int) ($r['exp'] ?? 0) < $ahora) unset($all[$h]);
+        $all[hash('sha256', $token)] = ['email' => $email, 'exp' => $ahora + CMD_RESET_HORAS * 3600, 'at' => $ahora];
+        return $all;
+    });
+    return $ok ? rtrim((string) (cmd_cfg()['base'] ?? 'https://picandotabla.com/comanda'), '/') . '/?restaurar=' . $token : null;
+}
+
+// «¿Olvidaste tu contraseña?»: manda el vínculo por Telegram y correo. No dice si el correo existe (misma
+// respuesta siempre) y no manda más de uno cada 5 minutos al mismo correo.
 function cmd_reset_pedir(string $email): void {
     $email = strtolower(trim($email));
     if (!cmd_is_allowed($email)) return;
-    $token = bin2hex(random_bytes(24));
-    $ahora = time(); $mandar = true;
-    cmd_json_editar(CMD_RESET, function (array $all) use ($email, $token, $ahora, &$mandar) {
-        foreach ($all as $h => $r) {
-            if (!is_array($r) || (int) ($r['exp'] ?? 0) < $ahora) { unset($all[$h]); continue; }
-            if (($r['email'] ?? '') === $email && $ahora - (int) ($r['at'] ?? 0) < 300) $mandar = false;
-        }
-        if ($mandar) $all[hash('sha256', $token)] = ['email' => $email, 'exp' => $ahora + 3600, 'at' => $ahora];
-        return $all;
-    });
-    if (!$mandar) return;
+    $previos = is_file(CMD_RESET) ? json_decode((string) @file_get_contents(CMD_RESET), true) : [];
+    foreach (is_array($previos) ? $previos : [] as $r) {
+        if (is_array($r) && ($r['email'] ?? '') === $email && time() - (int) ($r['at'] ?? 0) < 300) return;
+    }
+    $link = cmd_reset_crear($email);
+    if ($link === null) return;
     $c = cmd_cfg();
-    $link = rtrim((string) ($c['base'] ?? 'https://picandotabla.com/comanda'), '/') . '/?restaurar=' . $token;
-    $texto = "Picando Tabla · comanda\n\nPara poner tu contraseña nueva abre este vínculo (sirve 1 hora y una sola vez):\n" . $link
+    $texto = "Picando Tabla · comanda\n\nPara poner tu contraseña nueva abre este vínculo (sirve " . CMD_RESET_HORAS . " horas y una sola vez):\n" . $link
            . "\n\nSi no lo pediste, ignora este mensaje: tu contraseña no cambia.";
     $tg = cmd_send_telegram($email, $texto);
-    $ml = @mail($email, 'Restaurar tu contraseña de la comanda', $texto,
+    $ml = @mail($email, 'Restaurar tu acceso a la comanda', $texto,
                 'From: ' . (string) ($c['from'] ?? 'Picando Tabla <contacto@picandotabla.com>') . "\r\nContent-Type: text/plain; charset=UTF-8");
     @file_put_contents(CMD_DATA . '/accesos.log', date('c') . ' restaurar_pedido ' . $email . ' telegram=' . ($tg ? 1 : 0) . ' correo=' . ($ml ? 1 : 0) . "\n", FILE_APPEND | LOCK_EX);
 }

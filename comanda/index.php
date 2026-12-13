@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             cmd_fail();   // cuenta para el freno: nadie puede pedir vínculos sin límite
             cmd_reset_pedir((string) ($_POST['email'] ?? ''));
-            $msg = 'Si ese correo tiene acceso a la comanda, le mandamos un vínculo para poner su contraseña nueva. Sirve 1 hora.';
+            $msg = 'Si ese correo tiene acceso a la comanda, le mandamos un vínculo para poner su contraseña nueva. Sirve 24 horas.';
         }
     } elseif ($accion === 'clave_nueva') {
         if (cmd_throttled()) {
@@ -167,6 +167,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hallados = cmd_reconciliar(array_reverse(cmd_jsonl(CMD_ORDERS)), true, 20, 45);
         cmd_volver($mes, $hallados ? 'Mercado Pago confirmó el pago de ' . implode(', ', $hallados) . '. Ya aparece como pagado.'
                                    : 'Revisado con Mercado Pago: no hay pagos que el sitio no tuviera.');
+    } elseif ($accion === 'vinculo' && $yo && cmd_csrf_ok($_POST['csrf'] ?? null)) {
+        // Con sesión: crea el vínculo de contraseña de otra persona de la lista para mandárselo a mano.
+        $para = strtolower(trim((string) ($_POST['para'] ?? '')));
+        $link = cmd_reset_crear($para);
+        cmd_session();
+        if ($link !== null) {
+            $_SESSION['cmd_vinculo'] = ['para' => $para, 'link' => $link];
+            @file_put_contents(CMD_DATA . '/accesos.log', date('c') . ' vinculo_creado ' . $para . ' por ' . $yo . "\n", FILE_APPEND | LOCK_EX);
+            cmd_volver($mes);
+        }
+        cmd_volver($mes, 'No se pudo crear el vínculo: ese correo no está en la lista de acceso.');
     } elseif ($accion === 'eliminar' && $yo && cmd_csrf_ok($_POST['csrf'] ?? null)) {
         // Pedido o cotización a la papelera: nada se borra del servidor, solo deja de verse y de contar.
         $tipo = (string) ($_POST['tipo'] ?? '');
@@ -444,7 +455,7 @@ if (!$yo) {
        . '<form method="post" style="display:flex;flex-direction:column;gap:12px;margin-top:12px"><input type="hidden" name="accion" value="olvide">'
        . '<label class="c"><span>Tu correo</span><input type="email" name="email" required placeholder="tucorreo@ejemplo.com" autocomplete="username"></label>'
        . '<button class="chip" style="padding:10px">Mandarme un vínculo</button>'
-       . '<p class="peq">Te llega por Telegram o por correo. Con él pones una contraseña solo tuya.</p></form></details>'
+       . '<p class="peq">Te llega por Telegram o por correo y sirve 24 horas. Con él pones una contraseña solo tuya.</p></form></details>'
        . '</div></main></body></html>';
     exit;
 }
@@ -632,6 +643,21 @@ cmd_head('Comanda · ' . $c['brand'], true);
   </nav>
 </header>
 <?php if ($msg): ?><div class="caja aviso" role="status"><?= cmd_esc($msg) ?></div><?php endif; ?>
+<?php
+$vinc = $_SESSION['cmd_vinculo'] ?? null; unset($_SESSION['cmd_vinculo']);
+if (is_array($vinc)):
+    $textoWa = 'Entra aquí para poner tu contraseña de la comanda de Picando Tabla (sirve ' . CMD_RESET_HORAS . ' horas y una sola vez): ' . $vinc['link'];
+?>
+<section class="caja aviso" role="status">
+  <h2>Vínculo de acceso para <?= cmd_esc((string) $vinc['para']) ?></h2>
+  <p class="peq" style="margin-bottom:10px">Sirve <?= CMD_RESET_HORAS ?> horas y una sola vez. Solo se muestra ahora: cópialo o mándalo por WhatsApp. Con él esa persona pone su propia contraseña.</p>
+  <div class="barra">
+    <input id="vincTxt" readonly value="<?= cmd_esc((string) $vinc['link']) ?>" style="flex:1 1 260px" onclick="this.select()" aria-label="Vínculo de acceso">
+    <button class="chip" type="button" onclick="var i=document.getElementById('vincTxt');i.select();try{navigator.clipboard.writeText(i.value);this.textContent='Copiado'}catch(e){document.execCommand('copy');this.textContent='Copiado'}">Copiar</button>
+    <a class="chip wa" target="_blank" rel="noopener" href="https://wa.me/?text=<?= cmd_esc(rawurlencode($textoWa)) ?>">Mandar por WhatsApp</a>
+  </div>
+</section>
+<?php endif; ?>
 
 <div class="titulo-sec">
   <h2><?= cmd_esc(cmd_mes_txt($mes)) ?></h2>
@@ -1240,6 +1266,15 @@ foreach (['ingreso' => 'Ingresos', 'gasto' => 'Gastos'] as $tipo => $titulo) {
 ?>
 </div>
 
+<details class="caja panel">
+  <summary>Accesos: crear vínculo para que alguien ponga su contraseña</summary>
+  <form method="post" class="forma" style="max-width:720px">
+    <input type="hidden" name="accion" value="vinculo"><?= $oculto ?>
+    <label class="c"><span>Para quién</span><select name="para"><?php foreach ((array) ($c['admins'] ?? []) as $ad) echo '<option value="' . cmd_esc((string) $ad) . '">' . cmd_esc((string) $ad) . '</option>'; ?></select></label>
+    <div><button class="boton">Crear vínculo</button></div>
+  </form>
+  <p class="peq" style="margin-top:10px">El vínculo aparece arriba para copiarlo o mandarlo por WhatsApp. Sirve <?= CMD_RESET_HORAS ?> horas y una sola vez; la contraseña que ponga será solo suya.</p>
+</details>
 <details class="caja panel">
   <summary>Cambiar contraseña</summary>
   <form method="post" class="forma" style="max-width:720px">

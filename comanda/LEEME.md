@@ -98,10 +98,14 @@ una contraseña compartida. Se cambia desde la propia comanda, en **“Cambiar c
 ### Olvidé mi contraseña
 
 En la pantalla de acceso, «¿Olvidaste tu contraseña?» manda al correo escrito (si está en la
-lista) un vínculo de un solo uso que dura 1 hora, por Telegram (correos con chat en `telegram`
+lista) un vínculo de un solo uso que dura 24 horas, por Telegram (correos con chat en `telegram`
 de `config.php`) y por correo. Con él esa persona pone **su propia** contraseña: no cambia la
 compartida ni la de nadie más, y la compartida sigue sirviendo. No se manda más de un vínculo
 cada 5 minutos por correo, y los pedidos cuentan para el freno de seguridad.
+
+**Si el vínculo no le llega o no le abre:** quien sí tenga sesión entra a la comanda, abre
+«Accesos: crear vínculo…» (abajo), elige el correo y pulsa «Crear vínculo». El vínculo aparece en
+pantalla para copiarlo o mandarlo por WhatsApp; no depende del correo ni de Telegram.
 
 ### Si nadie puede entrar (contraseña perdida)
 
