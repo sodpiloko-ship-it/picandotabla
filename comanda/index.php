@@ -141,6 +141,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($accion === 'ingreso_borrar' && $yo && cmd_csrf_ok($_POST['csrf'] ?? null)) {
         cmd_ingreso_del((string) ($_POST['id'] ?? ''), $yo);
         cmd_volver($mes, 'Ingreso en la papelera. Se puede restaurar desde ahí.');
+    } elseif ($accion === 'verificar' && $yo && cmd_csrf_ok($_POST['csrf'] ?? null)) {
+        // Revisión a mano contra Mercado Pago de todo lo que el sitio tiene sin pagar (último mes y medio).
+        $hallados = cmd_reconciliar(array_reverse(cmd_jsonl(CMD_ORDERS)), true, 20, 45);
+        cmd_volver($mes, $hallados ? 'Mercado Pago confirmó el pago de ' . implode(', ', $hallados) . '. Ya aparece como pagado.'
+                                   : 'Revisado con Mercado Pago: no hay pagos que el sitio no tuviera.');
     } elseif ($accion === 'eliminar' && $yo && cmd_csrf_ok($_POST['csrf'] ?? null)) {
         // Pedido o cotización a la papelera: nada se borra del servidor, solo deja de verse y de contar.
         $tipo = (string) ($_POST['tipo'] ?? '');
@@ -393,6 +398,9 @@ $hoy = date('Y-m-d');
 $estados = cmd_estados();
 $orders  = array_reverse(cmd_jsonl(CMD_ORDERS));   // más reciente primero
 $eventos = array_reverse(cmd_jsonl(CMD_EVENTOS));
+// Antes de pintar: lo que el sitio tiene sin pagar se confirma con Mercado Pago (por si se perdió un aviso).
+$confirmados = cmd_reconciliar($orders);
+$avisoPago = $confirmados ? 'Mercado Pago confirmó el pago de ' . implode(', ', $confirmados) . ': el sitio no había recibido el aviso y ya aparece como pagado.' : '';
 // Papelera: lo eliminado se aparta aquí y no cuenta en ninguna vista.
 $papelera = cmd_papelera();
 $basura = ['pedido' => [], 'evento' => [], 'ingreso' => cmd_ingresos_manuales(true), 'gasto' => cmd_gastos(true)];
@@ -404,6 +412,7 @@ $eventos = array_values(array_filter($eventos, function ($ev) use ($papelera, &$
 $csrf = cmd_csrf();
 cmd_session();
 if ($msg === '' && !empty($_SESSION['cmd_aviso'])) { $msg = (string) $_SESSION['cmd_aviso']; unset($_SESSION['cmd_aviso']); }
+if ($avisoPago !== '') $msg = trim($msg . ' ' . $avisoPago);
 
 $ingresos = cmd_ingresos_manuales();
 $entregas = cmd_entregas();
@@ -641,6 +650,10 @@ foreach ($porEntregar as $f) {
         <div><button class="boton">Registrar (queda confirmado)</button></div>
       </form>
     </details>
+    <form method="post" class="acc" style="margin-bottom:12px">
+      <input type="hidden" name="accion" value="verificar"><?= $oculto ?>
+      <button class="chip" title="Pregunta a Mercado Pago por los pedidos que aquí salen sin pagar">Verificar pagos en Mercado Pago</button>
+    </form>
     <div class="barra" style="margin-bottom:12px">
       <div class="chips" id="fEstado" role="group" aria-label="Filtro de pedidos">
         <button class="chip" type="button" data-estado="pagados" aria-pressed="true">Pagados</button>

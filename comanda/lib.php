@@ -602,3 +602,63 @@ function cmd_papelera_set(string $tipo, string $key, bool $dentro, string $por):
         return $all;
     });
 }
+
+// ---------- reconciliación con Mercado Pago ----------
+// El sitio marca un pedido como pagado cuando llega el aviso de Mercado Pago (webhook) o cuando el cliente
+// vuelve a la página de gracias. Si ninguna de las dos cosas pasa, el pedido se queda "sin pagar" aunque el
+// dinero sí entró (12-dic-2026: PT-261213-37875F33, segunda tabla de la misma clienta, pago aprobado).
+// Por eso la comanda no confía solo en el aviso: ella misma le pregunta a Mercado Pago.
+const CMD_VERIFICADO = __DIR__ . '/../data/comanda/verificado.json';
+
+// Busca en Mercado Pago el mejor pago de un folio y lo procesa por el mismo camino que el aviso
+// (ptpg_procesar_pago: verifica el monto, marca el pedido y manda los avisos una sola vez).
+// Devuelve el estado final del pedido, 'nada' si Mercado Pago no tiene pagos de ese folio, o 'error'.
+function cmd_verificar_pago(string $folio): string {
+    require_once __DIR__ . '/../pago/lib.php';
+    if (preg_match(PTPG_FOLIO_RE, $folio) !== 1 || !ptpg_activo()) return 'error';
+    list($status, $r) = ptpg_mp('GET', '/v1/payments/search?external_reference=' . rawurlencode($folio));
+    if ($status < 200 || $status >= 300 || !is_array($r)) return 'error';
+    $orden = ['pagado' => 4, 'reembolsado' => 3, 'pendiente' => 2, 'rechazado' => 1];
+    $mejor = null; $rango = 0;
+    foreach ((array) ($r['results'] ?? []) as $p) {
+        if (!is_array($p) || (string) ($p['external_reference'] ?? '') !== $folio) continue;
+        $e = $orden[ptpg_estado_mp((string) ($p['status'] ?? ''))] ?? 0;
+        if ($e > $rango) { $rango = $e; $mejor = $p; }
+    }
+    if ($mejor === null) return 'nada';
+    $res = ptpg_procesar_pago((string) $mejor['id']);
+    return (string) ($res['pedido']['estado'] ?? 'error');
+}
+
+// Revisa los pedidos en línea que el sitio tiene sin pagar y devuelve los folios que resultaron pagados.
+// Automática (al abrir la comanda): solo pedidos recientes, cada folio a lo más cada 15 minutos (cada 6 horas
+// pasadas 48 h), pocos por carga y con tope de tiempo, para no frenar la comanda. $forzar ignora esas pausas.
+function cmd_reconciliar(array $orders, bool $forzar = false, int $max = 3, int $dias = 10): array {
+    require_once __DIR__ . '/../pago/lib.php';
+    if (!ptpg_activo()) return [];
+    $vistos = is_file(CMD_VERIFICADO) ? json_decode((string) @file_get_contents(CMD_VERIFICADO), true) : [];
+    if (!is_array($vistos)) $vistos = [];
+    $papelera = cmd_papelera();
+    $ahora = time(); $inicio = microtime(true);
+    $pagados = []; $revisados = [];
+    foreach ($orders as $o) {
+        $folio = (string) ($o['folio'] ?? '');
+        if (!in_array($o['origen'] ?? '', ['pago_en_linea', 'pago_libre'], true) || preg_match(PTPG_FOLIO_RE, $folio) !== 1) continue;
+        if (isset($papelera['pedido:' . cmd_key($o)])) continue;
+        $edad = $ahora - (int) (strtotime((string) ($o['at'] ?? '')) ?: 0);
+        if ($edad > $dias * 86400) continue;
+        if (in_array((string) (ptpg_leer_pedido($folio)['estado'] ?? 'creado'), ['pagado', 'reembolsado'], true)) continue;
+        if (!$forzar && $ahora - (int) ($vistos[$folio] ?? 0) < ($edad < 172800 ? 900 : 21600)) continue;
+        if (count($revisados) >= $max || microtime(true) - $inicio > 8) break;
+        $estado = cmd_verificar_pago($folio);
+        if ($estado !== 'error') $revisados[$folio] = $ahora;
+        if ($estado === 'pagado') $pagados[] = $folio;
+    }
+    if ($revisados) {
+        cmd_json_editar(CMD_VERIFICADO, function (array $all) use ($revisados, $ahora) {
+            foreach ($revisados as $f => $t) $all[$f] = $t;
+            return array_filter($all, function ($t) use ($ahora) { return is_int($t) && $ahora - $t < 45 * 86400; });
+        });
+    }
+    return $pagados;
+}

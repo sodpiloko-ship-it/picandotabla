@@ -22,6 +22,7 @@ deploy:
 | `data/comanda/caja.json` | cortes de caja: cuánto dinero tiene cada quien y a qué fecha |
 | `data/comanda/leads.json` | estado y monto cotizado de cada solicitud de evento |
 | `data/comanda/papelera.json` | pedidos y cotizaciones eliminados (se pueden restaurar) |
+| `data/comanda/verificado.json` | cuándo se revisó cada folio contra Mercado Pago |
 
 ⚠️ **Regla que costó un susto (2026-07-24):** el deploy por FTP *sincroniza y borra* lo que no
 está en el repo dentro de las carpetas que toca. Cuando este estado vivía en `comanda/data/`,
@@ -60,6 +61,22 @@ se ven siempre, sea cual sea el mes.
   el saldo de una persona a una fecha («al 13 de diciembre David tiene $3,000»); desde ahí solo
   cuentan los movimientos posteriores. Los traspasos entre personas aún no existen: se corrigen
   con un corte nuevo.
+
+## Pagos: la comanda se reconcilia sola con Mercado Pago
+
+Un pedido en línea se marca pagado cuando llega el aviso de Mercado Pago o cuando el cliente
+vuelve a la página de gracias. El 12-dic-2026 ninguna de las dos cosas pasó con la segunda tabla
+de una clienta (`PT-261213-37875F33`): Mercado Pago cobró $1,620 y la comanda la mostró «sin
+pagar». Desde entonces la comanda no depende del aviso:
+
+- **Al abrirse**, pregunta a Mercado Pago por los pedidos en línea recientes que el sitio tiene sin
+  pagar (pocos por carga, cada folio a lo más cada 15 minutos) y marca los que sí están cobrados.
+- **«Verificar pagos en Mercado Pago»** (arriba de los filtros) revisa a mano el último mes y medio.
+- Al confirmarse un pago por esta vía salen los mismos correos que con el aviso normal: el de
+  «pago confirmado» al negocio y el comprobante al cliente, una sola vez.
+
+Si vuelve a pasar seguido, revisar en el servidor `picandotabla-private/pagos/eventos.log` para
+ver si los avisos de Mercado Pago están llegando (entradas `webhook`) o se rechazan (`firma_invalida`).
 
 ## Acceso
 
