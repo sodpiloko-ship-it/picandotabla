@@ -3,19 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Canastas Navideñas Gourmet en CDMX | Picando Tabla</title>
+    <title>Canastas Navideñas y Regalos de Fin de Año en CDMX | Picando Tabla</title>
     <meta
       name="description"
-      content="Canastas navideñas gourmet en CDMX: una curaduría de productos para regalar en tres niveles, de $1,600, $4,400 y $12,800 MXN. Pide la tuya por WhatsApp."
+      content="Regalos de fin de año en CDMX: canastas navideñas gourmet con curaduría en tres niveles, de $1,850, $4,400 y $12,800 MXN con envío incluido. Pide por WhatsApp."
     />
     <link rel="canonical" href="https://picandotabla.com/canastas/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_MX" />
-    <meta property="og:title" content="Canastas Navideñas Gourmet en CDMX | Picando Tabla" />
+    <meta property="og:title" content="Canastas Navideñas y Regalos de Fin de Año en CDMX | Picando Tabla" />
     <meta
       property="og:description"
-      content="Una curaduría de productos gourmet para regalar esta Navidad, en tres niveles. Pide la tuya por WhatsApp."
+      content="El regalo de fin de año, elegido con criterio: canastas navideñas gourmet en tres niveles. Pide la tuya por WhatsApp."
     />
     <meta property="og:url" content="https://picandotabla.com/canastas/" />
     <meta property="og:image" content="https://picandotabla.com/img/hero.jpg" />
@@ -42,16 +42,16 @@
       {
         "@context": "https://schema.org",
         "@type": "Service",
-        "name": "Canastas navideñas gourmet con curaduría",
+        "name": "Canastas navideñas y regalos de fin de año con curaduría",
         "serviceType": "Curaduría de canastas gourmet para regalo",
         "provider": { "@id": "https://picandotabla.com/#organization" },
         "areaServed": "Ciudad de México",
         "url": "https://picandotabla.com/canastas/",
         "hasOfferCatalog": {
           "@type": "OfferCatalog",
-          "name": "Canastas navideñas",
+          "name": "Canastas navideñas y de fin de año",
           "itemListElement": [
-            { "@type": "Offer", "name": "Canasta Esencial", "price": 1600, "priceCurrency": "MXN" },
+            { "@type": "Offer", "name": "Canasta Esencial", "price": 1850, "priceCurrency": "MXN" },
             { "@type": "Offer", "name": "Canasta Selecta", "price": 4400, "priceCurrency": "MXN" },
             { "@type": "Offer", "name": "Canasta Gran Reserva", "price": 12800, "priceCurrency": "MXN" }
           ]
@@ -76,13 +76,26 @@
           {
             "@type": "Question",
             "name": "¿Entregan a domicilio?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Entregamos en CDMX y la zona oriente del Estado de México. La fecha y el costo de entrega se confirman por WhatsApp." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Entregamos en CDMX y la zona oriente del Estado de México. Todas las canastas incluyen el envío; la fecha se confirma por WhatsApp." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Puedo recibirla a tiempo para Navidad o Año Nuevo?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Aparta tu fecha por WhatsApp lo antes posible: te confirmamos la entrega según la disponibilidad de la temporada." }
           }
         ]
       }
     </script>
     <style>
-      .ptc-hero-card{display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:440px;padding:48px clamp(26px,5vw,60px);background:#5e1f2e;background-image:radial-gradient(circle at 85% 12%,#7c2d3e 0,transparent 55%),radial-gradient(circle at 10% 95%,#3f1520 0,transparent 50%);color:#fff}
+      .festive-strip{height:8px;background:repeating-linear-gradient(135deg,#7c2d3e 0 14px,#fbf8f2 14px 19px,#1d4433 19px 33px,#fbf8f2 33px 38px,#c9a44a 38px 46px,#fbf8f2 46px 51px)}
+      .sparkle{background-color:#1d4433;background-image:radial-gradient(circle,#e8c98acc 1px,transparent 1.7px),radial-gradient(circle,#ffffff55 1px,transparent 1.7px),radial-gradient(circle at 88% 8%,#7c2d3e 0,transparent 55%),radial-gradient(circle at 8% 100%,#12301f 0,transparent 55%);background-size:38px 38px,24px 24px,100% 100%,100% 100%;background-position:0 0,12px 15px,0 0,0 0}
+      .ptc-hero-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:440px;padding:56px clamp(26px,5vw,60px) 64px;color:#fff}
+      .ptc-hero-card:before{content:"";position:absolute;top:0;bottom:0;right:64px;width:16px;background:linear-gradient(90deg,#b08a35,#e8c98a 50%,#b08a35)}
+      .ptc-hero-card:after{content:"";position:absolute;left:0;right:0;bottom:30px;height:14px;background:linear-gradient(#b08a35,#e8c98a 50%,#b08a35)}
+      .ptc-hero-card>*{position:relative;z-index:1;max-width:calc(100% - 70px)}
+      .bow{position:absolute;right:46px;bottom:16px;width:52px;height:40px;z-index:2;max-width:none}
+      .bow:before,.bow:after{content:"";position:absolute;top:4px;width:24px;height:28px;border:5px solid #e8c98a;border-radius:50% 50% 50% 0;background:#c9a44a40}
+      .bow:before{left:-3px;transform:rotate(-30deg)}.bow:after{right:-3px;transform:scaleX(-1) rotate(-30deg)}
       .ptc-hero-card .eyebrow{color:#e8c98a}
       .ptc-hero-card h2{font-size:clamp(28px,3.4vw,38px);font-weight:600;color:#fff}
       .ptc-ladder{display:grid;gap:0;margin-top:22px;list-style:none}
@@ -92,8 +105,9 @@
       .ptc-ladder small{display:block;margin-top:2px;color:#e3c7cd;font:400 13px 'Work Sans',sans-serif}
       .ptc-ladder b{flex:none;font:600 22px 'Lora',serif;color:#e8c98a}
       .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-      .level{display:flex;flex-direction:column;padding:28px 26px;border:1px solid var(--line);border-radius:16px;background:#fff;scroll-margin-top:90px}
-      .level.top{border:2px solid var(--wine)}
+      .level{display:flex;flex-direction:column;padding:28px 26px;border:1px solid #e2d8c6;border-top:6px solid #1d4433;border-radius:16px;background:#fff;scroll-margin-top:90px}
+      #selecta{border-top-color:#7c2d3e}#gran-reserva{border-top-color:#c9a44a}
+      .level.top{box-shadow:0 0 0 2px var(--wine)}
       .level small{color:var(--wine);font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase}
       .level h3{margin-top:8px;font-size:27px}
       .level .amount{margin-top:6px;font:600 32px 'Lora',serif}
@@ -101,6 +115,9 @@
       .level p{margin-top:12px;color:var(--muted);font-size:14.5px}
       .level .btn{margin-top:auto}
       .level .spacer{flex:1;min-height:22px}
+      .xmas-paper{background:#fbf8f2}
+      .cta-band.sparkle .btn{background:#fff;border-color:#e8c98a;color:#1d4433}
+      .cta-band.sparkle p{color:#dfe9e2}
       @media(max-width:960px){.levels{grid-template-columns:1fr}.ptc-hero-card{min-height:0}}
     </style>
   </head>
@@ -112,57 +129,61 @@
           <a href="/tablas/">Tablas</a><a href="/reuniones/">Reuniones</a
           ><a href="/regalos/">Regalos</a><a href="/canastas/" aria-current="page">Canastas</a
           ><a href="/eventos/">Catering y eventos</a
-          ><a class="nav-cta" href="https://wa.me/525661317471?text=%C2%A1Hola!%20Me%20interesa%20una%20canasta%20navide%C3%B1a%20%F0%9F%8E%81" target="_blank" rel="noopener">Pedir por WhatsApp</a>
+          ><a class="nav-cta" href="https://wa.me/525661317471?text=%C2%A1Hola%21%20Me%20interesa%20una%20canasta%20de%20regalo%20de%20fin%20de%20a%C3%B1o%20%F0%9F%8E%81" target="_blank" rel="noopener">Pedir por WhatsApp</a>
         </div>
       </nav>
     </header>
     <main>
+      <div class="festive-strip" aria-hidden="true"></div>
       <div class="wrap">
         <nav class="crumbs"><a href="/">Inicio</a><span>›</span>Canastas</nav>
       </div>
       <section class="hero wrap">
         <div class="hero-copy">
-          <div class="eyebrow">Canastas navideñas · CDMX</div>
-          <h1>Una curaduría de productos para regalar esta Navidad</h1>
+          <div class="eyebrow">Regalos de fin de año · CDMX</div>
+          <h1>El regalo de fin de año, elegido con criterio</h1>
           <p>
-            Nuestras canastas no salen de un catálogo: las curamos. Trabajamos
+            Cierra el año con una canasta navideña curada por nosotros. Trabajamos
             todos los días con quesos, charcutería y productos gourmet de
             distintos niveles, y esa experiencia es la que ponemos en cada
-            canasta para que lo que regalas <strong>sí se disfrute</strong>.
+            canasta para que tu regalo de Navidad y fin de año
+            <strong>sí se disfrute</strong>.
           </p>
           <div class="actions">
             <a
               class="btn primary"
-              href="https://wa.me/525661317471?text=%C2%A1Hola!%20Me%20interesa%20una%20canasta%20navide%C3%B1a%20%F0%9F%8E%81"
+              href="https://wa.me/525661317471?text=%C2%A1Hola%21%20Me%20interesa%20una%20canasta%20de%20regalo%20de%20fin%20de%20a%C3%B1o%20%F0%9F%8E%81"
               target="_blank"
               rel="noopener"
               onclick="ptTrack('canastas_whatsapp','hero')"
-              >Pedir por WhatsApp</a
-            ><a class="btn light" href="#niveles">Ver los tres niveles</a>
+              >🎁 Pedir mi regalo por WhatsApp</a
+            ><a class="btn light" href="#niveles">Ver las canastas</a>
           </div>
           <div class="trust">
-            <span>✓ Curaduría gourmet</span><span>✓ Presentación para regalo</span
-            ><span>✓ Entrega en CDMX</span>
+            <span>✓ Curaduría gourmet</span><span>✓ Lista para regalar</span
+            ><span>✓ Envío incluido en CDMX</span>
           </div>
         </div>
-        <div class="ptc-hero-card" role="img" aria-label="Tres niveles de canasta: Esencial $1,600, Selecta $4,400 y Gran Reserva $12,800">
-          <div class="eyebrow">Tres niveles</div>
-          <h2>Elige el nivel; la selección la hacemos nosotros</h2>
+        <div class="ptc-hero-card sparkle" role="img" aria-label="Tres niveles de canasta: Esencial $1,850, Selecta $4,400 y Gran Reserva $12,800, con envío incluido">
+          <span class="bow" aria-hidden="true"></span>
+          <div class="eyebrow">✦ Navidad y fin de año</div>
+          <h2>Tú eliges el nivel; nosotros, cada producto</h2>
           <ul class="ptc-ladder">
-            <li><span>Esencial<small>Un detalle gourmet bien elegido</small></span><b>$1,600</b></li>
+            <li><span>Esencial<small>Un detalle gourmet bien elegido</small></span><b>$1,850</b></li>
             <li><span>Selecta<small>Más variedad y mayor categoría</small></span><b>$4,400</b></li>
             <li><span>Gran Reserva<small>Nuestra curaduría de mayor nivel</small></span><b>$12,800</b></li>
           </ul>
         </div>
       </section>
 
-      <section class="section paper">
+      <section class="section paper xmas-paper">
         <div class="wrap split">
           <div class="seo-copy">
             <div class="eyebrow">Curaduría, no relleno</div>
             <h2>Una buena canasta no se llena: se elige</h2>
             <p>
-              Cualquiera puede juntar productos caros en una caja. Lo difícil es
+              En fin de año todos regalan; que tu regalo se recuerde depende de
+              lo que va adentro. Cualquiera puede juntar productos caros en una caja. Lo difícil es
               que combinen, que haya algo para descubrir y que nada sobre. Eso es
               lo que hacemos todos los días al armar nuestras tablas: escoger
               entre productos de distintos niveles, desde básicos bien hechos
@@ -178,7 +199,8 @@
             <li>Selección hecha por quienes trabajan producto gourmet a diario</li>
             <li>Tres niveles con precio claro desde el principio</li>
             <li>Productos elegidos según la persona y la ocasión</li>
-            <li>Presentación lista para regalar</li>
+            <li>Presentación de regalo para Navidad y fin de año</li>
+            <li>Para la familia, el equipo, los clientes o el anfitrión de la cena</li>
             <li>Atención directa por WhatsApp</li>
           </ul>
         </div>
@@ -189,7 +211,7 @@
           <div class="section-head">
             <div>
               <div class="eyebrow">Cómo funciona</div>
-              <h2>De la idea a la entrega</h2>
+              <h2>Tu regalo de fin de año, en tres pasos</h2>
             </div>
             <p>Todo se resuelve en una conversación por WhatsApp.</p>
           </div>
@@ -210,35 +232,35 @@
             <article class="tile">
               <span class="num">03</span>
               <h3>La entregamos</h3>
-              <p>Armada y presentada para regalo, en CDMX y zona oriente, en la fecha que acordemos.</p>
+              <p>Armada y presentada para regalo, en CDMX y zona oriente, en la fecha que acordemos para Navidad o Año Nuevo.</p>
             </article>
           </div>
         </div>
       </section>
 
-      <section class="section paper" id="niveles">
+      <section class="section paper xmas-paper" id="niveles">
         <div class="wrap">
           <div class="section-head">
             <div>
-              <div class="eyebrow">Canastas navideñas</div>
-              <h2>Tres niveles para regalar</h2>
+              <div class="eyebrow">Canastas de fin de año</div>
+              <h2>Tres niveles para regalar esta temporada</h2>
             </div>
-            <p>Precios en MXN. El contenido de cada canasta te lo confirmamos por WhatsApp según la temporada.</p>
+            <p>Precios en MXN con envío incluido. El contenido de cada canasta te lo confirmamos por WhatsApp según la temporada.</p>
           </div>
           <div class="levels">
             <article class="level" id="esencial">
               <small>Nivel 1</small>
               <h3>Esencial</h3>
-              <div class="amount">$1,600 <em>MXN</em></div>
+              <div class="amount">$1,850 <em>MXN</em></div>
               <p>
                 Un detalle gourmet bien elegido: productos de calidad para
-                disfrutar desde el primer día. Ideal para colaboradores, amigos o
+                disfrutar en las fiestas. Ideal para colaboradores, amigos o
                 el intercambio que quieres que se note.
               </p>
               <div class="spacer"></div>
               <a
                 class="btn primary"
-                href="https://wa.me/525661317471?text=%C2%A1Hola!%20Me%20interesa%20la%20canasta%20Esencial%20de%20%241%2C600%20%F0%9F%8E%81"
+                href="https://wa.me/525661317471?text=%C2%A1Hola%21%20Me%20interesa%20la%20canasta%20Esencial%20de%20%241%2C850%20para%20regalo%20de%20fin%20de%20a%C3%B1o%20%F0%9F%8E%81"
                 target="_blank"
                 rel="noopener"
                 onclick="ptTrack('canastas_whatsapp','esencial')"
@@ -250,13 +272,14 @@
               <h3>Selecta</h3>
               <div class="amount">$4,400 <em>MXN</em></div>
               <p>
-                Más variedad y productos de mayor categoría. Para la familia, un
-                cliente importante o alguien que disfruta la buena mesa.
+                Más variedad y productos de mayor categoría. Para la cena de
+                Navidad en familia, un cliente importante o alguien que disfruta
+                la buena mesa.
               </p>
               <div class="spacer"></div>
               <a
                 class="btn primary"
-                href="https://wa.me/525661317471?text=%C2%A1Hola!%20Me%20interesa%20la%20canasta%20Selecta%20de%20%244%2C400%20%F0%9F%8E%81"
+                href="https://wa.me/525661317471?text=%C2%A1Hola%21%20Me%20interesa%20la%20canasta%20Selecta%20de%20%244%2C400%20para%20regalo%20de%20fin%20de%20a%C3%B1o%20%F0%9F%8E%81"
                 target="_blank"
                 rel="noopener"
                 onclick="ptTrack('canastas_whatsapp','selecta')"
@@ -269,12 +292,12 @@
               <div class="amount">$12,800 <em>MXN</em></div>
               <p>
                 Nuestra curaduría de mayor nivel: las piezas más especiales que
-                trabajamos, reunidas para un regalo que se recuerda.
+                trabajamos, reunidas para el regalo de fin de año que se recuerda.
               </p>
               <div class="spacer"></div>
               <a
                 class="btn primary"
-                href="https://wa.me/525661317471?text=%C2%A1Hola!%20Me%20interesa%20la%20canasta%20Gran%20Reserva%20de%20%2412%2C800%20%F0%9F%8E%81"
+                href="https://wa.me/525661317471?text=%C2%A1Hola%21%20Me%20interesa%20la%20canasta%20Gran%20Reserva%20de%20%2412%2C800%20para%20regalo%20de%20fin%20de%20a%C3%B1o%20%F0%9F%8E%81"
                 target="_blank"
                 rel="noopener"
                 onclick="ptTrack('canastas_whatsapp','gran_reserva')"
@@ -312,27 +335,35 @@
             <details>
               <summary>¿Entregan a domicilio?</summary>
               <p>
-                Entregamos en CDMX y la zona oriente del Estado de México. La fecha
-                y el costo de entrega se confirman por WhatsApp.
+                Sí, y el envío ya está incluido en el precio de las tres canastas,
+                en CDMX y la zona oriente del Estado de México. La fecha se
+                confirma por WhatsApp.
+              </p>
+            </details>
+            <details>
+              <summary>¿Puedo recibirla a tiempo para Navidad o Año Nuevo?</summary>
+              <p>
+                Aparta tu fecha por WhatsApp lo antes posible: te confirmamos la
+                entrega según la disponibilidad de la temporada.
               </p>
             </details>
           </div>
         </div>
       </section>
     </main>
-    <section class="cta-band">
+    <section class="cta-band sparkle">
       <div class="wrap">
         <div>
-          <h2>Regala algo elegido con criterio</h2>
+          <h2>Cierra el año con un buen regalo</h2>
           <p>Cuéntanos para quién es y armamos la canasta.</p>
         </div>
         <a
           class="btn"
-          href="https://wa.me/525661317471?text=%C2%A1Hola!%20Me%20interesa%20una%20canasta%20navide%C3%B1a%20%F0%9F%8E%81"
+          href="https://wa.me/525661317471?text=%C2%A1Hola%21%20Me%20interesa%20una%20canasta%20de%20regalo%20de%20fin%20de%20a%C3%B1o%20%F0%9F%8E%81"
           target="_blank"
           rel="noopener"
           onclick="ptTrack('canastas_whatsapp','cta')"
-          >Pedir por WhatsApp</a
+          >🎁 Pedir mi regalo por WhatsApp</a
         >
       </div>
     </section>
