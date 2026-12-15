@@ -100,7 +100,7 @@ if (!is_file($dataDir . '/.htaccess')) @file_put_contents($dataDir . '/.htaccess
 @file_put_contents($dataDir . '/orders.jsonl', json_encode($rec, JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND | LOCK_EX);
 
 $base = ptpg_base_url();
-// La liga vence en 3 días o la víspera de la fecha, lo que ocurra primero (igual que pedido.php).
+// La liga vence en 3 días o la víspera de la fecha, lo que ocurra primero, nunca antes de 2 horas (igual que pedido.php).
 $vence = max(
   new DateTimeImmutable('+2 hours', $tz),
   min(new DateTimeImmutable('+3 days', $tz), $dia->setTime(20, 0)->modify('-1 day'))

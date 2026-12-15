@@ -107,10 +107,15 @@ if ($cot['tipo'] === 'anticipo') {
   }
 }
 // Los pagos en efectivo (OXXO) vencen antes de la entrega; si alguien paga tarde, Mercado Pago le devuelve el dinero.
+// Nunca antes de 2 horas: con 24 h de anticipación, la víspera a las 20:00 puede haber pasado y Mercado Pago
+// rechaza una liga que nace vencida.
 $tz = new DateTimeZone(PTPG_TZ);
-$vence = min(
-  new DateTimeImmutable('+3 days', $tz),
-  DateTimeImmutable::createFromFormat('!Y-m-d H:i', $cot['fecha'] . ' 20:00', $tz)->modify('-1 day')
+$vence = max(
+  new DateTimeImmutable('+2 hours', $tz),
+  min(
+    new DateTimeImmutable('+3 days', $tz),
+    DateTimeImmutable::createFromFormat('!Y-m-d H:i', $cot['fecha'] . ' 20:00', $tz)->modify('-1 day')
+  )
 );
 $preferencia = [
   'items' => $items,
