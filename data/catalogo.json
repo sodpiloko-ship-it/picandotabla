@@ -159,12 +159,12 @@
       "is_event": true,
       "composition": {
         "cheeses": 5,
-        "meats": 7,
+        "meats": 5,
         "accompaniments": 15
       },
       "included": [
-        "Nuestra máxima variedad de quesos de temporada",
-        "Charcutería seleccionada premium en varios cortes",
+        "5 quesos de temporada (frescos, semicurados y curados)",
+        "5 carnes de charcutería premium en varios cortes",
         "Fruta fresca, higos y miel",
         "Frutos secos, aceitunas y crujientes surtidos",
         "Tarjeta de cata y montaje pensado para la foto",
@@ -341,7 +341,7 @@
     "availability": "confirmation_required",
     "title": "Mensajería CDMX",
     "area": "CDMX y zona oriente",
-    "price_mxn": 120,
+    "price_mxn": 140,
     "east_municipalities": [
       "Nezahualcóyotl",
       "La Paz",

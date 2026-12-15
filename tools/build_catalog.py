@@ -37,6 +37,8 @@ PRIVATE_OR_GENERATED_DIRS = {
     # Las landing SEO conservan precios como fallback indexable. Se validan
     # con validate.mjs y se actualizan junto con cada campaña comercial.
     "blog",
+    # Canastas navideñas (2026-12-15): precios propios fuera del catálogo de tablas.
+    "canastas",
     "empresas",
     "eventos",
     "regalos",

@@ -17,7 +17,7 @@ El pedido de tablas se inicia en el landing oficial: https://picandotabla.com/. 
 
 Cada tabla indica para cuántas personas se recomienda.
 
-- Para Dos: para dos personas. Precio $650 MXN la tabla base, más mensajería. Paquete Para Dos: $1,550 MXN con envío incluido; suma la versión premium, mermelada o dip con pan y fresas con chocolate Turín, y se puede quitar lo que no se quiera al pedir. Página oficial: https://picandotabla.com/tablas/para-dos/
+- Para Dos: para dos personas. Precio $650 MXN la tabla base, más mensajería. Paquete Para Dos: $1,570 MXN con envío incluido; suma la versión premium, mermelada o dip con pan y fresas con chocolate Turín, y se puede quitar lo que no se quiera al pedir. Página oficial: https://picandotabla.com/tablas/para-dos/
 - Tabla de la Anfitriona: para aprox. 5 personas. Selección estándar $950 MXN; selección premium $1,300 MXN. Página oficial: https://picandotabla.com/tablas/anfitriona/
 - Tabla de Fiesta: para aprox. 9 personas (de 8 a 10). Precio $1,600 MXN. Es una tabla de evento y requiere 24 horas de anticipación. Página oficial: https://picandotabla.com/tablas/fiesta/
 - Tabla de Celebración: para aprox. 15 personas; paquete cerrado con pan, dip y mermelada de la casa para que rinda más. Precio $3,200 MXN. Es una tabla de evento y requiere 24 horas de anticipación. Página oficial: https://picandotabla.com/tablas/celebracion/
@@ -30,11 +30,11 @@ Todos los precios están expresados en pesos mexicanos.
 
 ## Entrega y pago de tablas
 
-- Mensajería dentro de Ciudad de México: $120 MXN; se suma al pedido.
+- Mensajería dentro de Ciudad de México: $140 MXN; se suma al pedido.
 - Pan y crujientes extra: $120 MXN.
 - Mermelada o dip de la casa, con pan: $200 MXN.
 - Fresas con chocolate Turín: $280 MXN.
-- Entregas todos los días en toda la CDMX y la zona oriente del Estado de México (Nezahualcóyotl, La Paz, Chimalhuacán, Ixtapaluca, Chalco, Valle de Chalco, Texcoco y Chicoloapan); mensajería de $120 MXN. Todas las tablas se piden con al menos 24 horas de anticipación.
+- Entregas todos los días en toda la CDMX y la zona oriente del Estado de México (Nezahualcóyotl, La Paz, Chimalhuacán, Ixtapaluca, Chalco, Valle de Chalco, Texcoco y Chicoloapan); mensajería de $140 MXN. Todas las tablas se piden con al menos 24 horas de anticipación.
 - Pago en línea con Mercado Pago (tarjeta, OXXO o transferencia); el cliente elige: completo (hasta 12 meses con intereses con tarjeta de crédito) o anticipo del 50 % y el resto a más tardar un día antes de la entrega.
 
 ## Catering y eventos
@@ -66,6 +66,7 @@ Picando Tabla prepara propuestas de quesos, charcutería y acompañamientos para
 
 - Reuniones en casa: https://picandotabla.com/reuniones/
 - Regalos gourmet: https://picandotabla.com/regalos/
+- Canastas navideñas: https://picandotabla.com/canastas/ — servicio de curaduría de productos gourmet para regalar, en tres niveles (Esencial $1,600, Selecta $4,400, Gran Reserva $12,800 MXN). Se piden por WhatsApp al 56 6131 7471; el contenido y la entrega se confirman ahí.
 - Catering y eventos: https://picandotabla.com/eventos/
 - Empresas: https://picandotabla.com/empresas/
 - Blog: https://picandotabla.com/blog/
