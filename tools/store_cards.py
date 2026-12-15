@@ -120,7 +120,7 @@ def render_product_card(catalog: dict, product: dict, *, home: bool = False) -> 
             f'    <p class="pt-card-note"><strong>{_escape(product["premium_text"]["line"])}:</strong> '
             f'{_money(product["price_mxn"] + next(m for m in catalog["modifiers"] if m["key"] == "premium")["prices_mxn_by_product_key"][product["key"]])} MXN</p>'
         ) if product.get("premium_text") else "",
-        f'    <p class="pt-card-lead">Pide con {lead_days} días de anticipación.</p>',
+        f'    <p class="pt-card-lead">Pide con {"24 horas" if lead_days == 1 else f"{lead_days} días"} de anticipación.</p>',
         (f'    <a class="pt-card-buy" href="{_escape(quote["url"])}" aria-label="Pedir cotización de {title}">Pedir cotización</a>'
          if quote else
          f'    <button class="pt-card-buy" type="button" data-pt-buy="{key}" aria-label="Elegir y pedir {title}" aria-haspopup="dialog">Elegir y pedir <span aria-hidden="true">⌄</span></button>'),

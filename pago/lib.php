@@ -280,9 +280,7 @@ function ptpg_cotizar(string $clave, bool $premium, array $extras, string $fecha
   $dias = (int)$hoy->diff($entrega)->format('%r%a');
   $minimo = !empty($producto['is_event']) ? (int)$log['event_lead_time_days'] : (int)ceil($log['standard_lead_time_hours'] / 24);
   if ($dias < $minimo) {
-    return ['error' => !empty($producto['is_event'])
-      ? 'Las tablas de evento se piden con ' . $minimo . ' días de anticipación.'
-      : 'Pide con al menos ' . $minimo . ' días de anticipación.'];
+    return ['error' => 'Pide con al menos ' . ($minimo === 1 ? '24 horas' : $minimo . ' días') . ' de anticipación.'];
   }
   if ($dias > PTPG_MAX_DIAS) return ['error' => 'Esa fecha está muy lejos; escríbenos por WhatsApp.'];
 

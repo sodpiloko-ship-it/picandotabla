@@ -304,7 +304,7 @@ def load_and_validate() -> dict:
     if not isinstance(deposit.get("pct"), int) or not 0 < deposit["pct"] < 100:
         fail("payment.deposit.pct debe ser un porcentaje entero")
     balance_days = deposit.get("balance_due_days_before_delivery")
-    if not isinstance(balance_days, int) or not 0 <= balance_days < hours // 24:
+    if not isinstance(balance_days, int) or not 0 <= balance_days <= hours // 24:
         fail("payment.deposit.balance_due_days_before_delivery debe caber dentro de la anticipación mínima")
 
     return catalog
@@ -351,11 +351,6 @@ def escaped(value: object) -> str:
 
 def money(value: int) -> str:
     return f"${value:,}"
-
-
-def join_names(products: list[dict]) -> str:
-    names = [product["title"].replace("Tabla de la ", "").replace("Tabla de ", "") for product in products]
-    return ", ".join(names[:-1]) + " y " + names[-1] if len(names) > 1 else names[0]
 
 
 def render_home_products(catalog: dict) -> str:
@@ -446,8 +441,6 @@ def render_order_extras(catalog: dict) -> str:
 
 def render_html_blocks(catalog: dict) -> dict[Path, dict[str, str]]:
     products = catalog["products"]
-    events = [product for product in products if product["is_event"]]
-    event_names = join_names(events)
     featured = next(product for product in products if product["presentation"]["featured"])
     promotional = next((product for product in products if product.get("promotion")), None)
     promotion = promotional["promotion"] if promotional else None
@@ -483,9 +476,7 @@ def render_html_blocks(catalog: dict) -> dict[Path, dict[str, str]]:
             "HOME_PRODUCTS": render_home_products(catalog),
             "HOME_PRODUCTS_NOTE": (
                 '      <p style="font-size:12.5px;color:#75797a;margin:16px 0 0;text-align:center">'
-                f'Precios en MXN · Mensajería {money(delivery["price_mxn"])} a toda la CDMX y la zona oriente (se suma a tu pedido) '
-                f'· Tablas de evento ({event_names}): '
-                f'{logistics["event_lead_time_days"]} días de anticipación</p>'
+                f'Precios en MXN · Mensajería {money(delivery["price_mxn"])} a toda la CDMX y la zona oriente (se suma a tu pedido)</p>'
             ),
             "HOME_EXTRAS": render_home_extras(catalog),
             "HOME_PAYMENT_STEP": (
@@ -494,8 +485,7 @@ def render_html_blocks(catalog: dict) -> dict[Path, dict[str, str]]:
             ),
             "HOME_DELIVERY_SUMMARY": (
                 '      <p style="font-size:13px;color:#75797a;margin:16px 0 0">'
-                f'Pide con al menos {logistics["standard_lead_time_hours"] // 24} días de anticipación; '
-                f'tablas de evento ({event_names}): {logistics["event_lead_time_days"]} días. '
+                f'Pide con al menos {logistics["standard_lead_time_hours"]} horas de anticipación. '
                 f'Entregamos todos los días. Mensajería {money(delivery["price_mxn"])} a toda la CDMX y la zona oriente.</p>'
             ),
             "HOME_QUOTE_NOTE": (

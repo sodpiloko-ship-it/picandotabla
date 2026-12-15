@@ -67,6 +67,7 @@
   function diasHasta(iso){ var d=fechaDe(iso), h=new Date(); h.setHours(0,0,0,0); return d?Math.round((d-h)/864e5):NaN; }
   function diaIso(d){ return ((d.getDay()+6)%7)+1; }
   function minDias(t){ return t.ev?LOGISTICA.event_lead_time_days:Math.ceil(LOGISTICA.standard_lead_time_hours/24); }
+  function plazo(t){ var n=minDias(t); return n===1?'24 horas':n+' días'; }
   function primeraFecha(t){
     var d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+minDias(t));
     for(var i=0;i<7&&LOGISTICA.delivery_days_iso.indexOf(diaIso(d))<0;i++) d.setDate(d.getDate()+1);
@@ -78,7 +79,7 @@
     if(!d||isNaN(d)||isoLocal(d)!==iso) return 'Elige el día de entrega.';
     if(diasHasta(iso)>120) return 'Elige una fecha dentro de los próximos 120 días.';
     if(LOGISTICA.delivery_days_iso.indexOf(diaIso(d))<0) return 'Ese día no entregamos. Elige '+LOGISTICA.delivery_days_labels.join(', ')+'.';
-    if(diasHasta(iso)<minDias(t)) return t.ev?'Las tablas de evento se piden con '+LOGISTICA.event_lead_time_days+' días de anticipación.':'Pide con al menos '+minDias(t)+' días de anticipación.';
+    if(diasHasta(iso)<minDias(t)) return 'Pide con al menos '+plazo(t)+' de anticipación.';
     return '';
   }
   // Lo que se paga hoy según lo que elige el cliente (mismas reglas que pago/lib.php).
@@ -179,7 +180,7 @@
     fechaIn.max=isoLocal(tope);
     var todos=LOGISTICA.delivery_days_iso.length===7;
     document.getElementById('ptmRegla').textContent = (todos?'Entregamos todos los días':'Entregamos '+LOGISTICA.delivery_days_labels.join(', '))
-      +', con al menos '+minDias(t)+' días de anticipación'+(t.ev?' (tabla de evento).':'.');
+      +', con al menos '+plazo(t)+' de anticipación.';
     var completo=document.querySelector('input[name="ptmModo"][value="completo"]'); if(completo) completo.checked=true;
     if(draft){
       UPSELLS.forEach(function(u){

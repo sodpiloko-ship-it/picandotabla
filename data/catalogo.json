@@ -136,7 +136,7 @@
       },
       "presentation": {
         "tag": "Tabla de evento",
-        "card_description": "El festejo, resuelto con una sola pieza. Pídela con una semana de anticipación.",
+        "card_description": "El festejo, resuelto con una sola pieza.",
         "featured": false,
         "order_subtitle": "Para aprox. 9 personas",
         "scale_3d": 1.04,
@@ -178,7 +178,7 @@
       },
       "presentation": {
         "tag": "Tabla de evento",
-        "card_description": "Nuestra más grande, montada para lucirse. Con una semana de anticipación.",
+        "card_description": "Nuestra más grande, montada para lucirse.",
         "featured": false,
         "order_subtitle": "Para aprox. 15 personas",
         "scale_3d": 1.16,
@@ -372,8 +372,8 @@
       "sábado",
       "domingo"
     ],
-    "standard_lead_time_hours": 72,
-    "event_lead_time_days": 7,
+    "standard_lead_time_hours": 24,
+    "event_lead_time_days": 1,
     "payment": {
       "method": "Mercado Pago (tarjeta, OXXO o transferencia)",
       "full": {
