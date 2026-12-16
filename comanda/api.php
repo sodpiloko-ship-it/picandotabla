@@ -7,6 +7,7 @@
 //
 // Llave: cabecera  X-Comanda-Llave: <llave>  (o Authorization: Bearer <llave>). En config.php ('puentes')
 // solo vive la huella SHA-256 de cada llave, que no sirve para entrar; la llave nunca está en el repo.
+// También registra gastos (tickets de compra), sin editar ni borrar los que ya existen.
 // Contrato completo: comanda/LEEME.md, sección «Puente».
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
@@ -145,4 +146,27 @@ if ($ruta === 'pedido' && $metodo === 'POST') {
     api_out(201, ['ok' => true, 'pedido' => cmd_pedido_vista($rec, cmd_estados(), cmd_entregas())]);
 }
 
-api_out(404, ['ok' => false, 'error' => 'Ruta desconocida. Rutas: ping, pedidos, pedido, entrega, estado.']);
+if ($ruta === 'gasto' && $metodo === 'POST') {
+    // Gasto de un ticket de compra. Campos: fecha (AAAA-MM-DD), monto, categoria, forma, quien, concepto, nota,
+    // tienda, idem. Mismas reglas que el formulario de Dinero; no edita ni borra gastos ya registrados.
+    $campos = array_intersect_key($in, array_flip(['fecha', 'monto', 'categoria', 'forma', 'quien', 'concepto', 'nota', 'tienda', 'idem']));
+    foreach ($campos as $k => $v) if (!is_scalar($v)) api_out(400, ['ok' => false, 'error' => 'El campo ' . $k . ' debe ser texto o número.']);
+    $error = cmd_gasto_add($campos, $por);
+    $bitacora('gasto', (string) ($campos['idem'] ?? ''), $error === '' || $error === 'duplicado');
+    if ($error === 'duplicado') api_out(200, ['ok' => true, 'duplicado' => true]);
+    if ($error !== '') api_out(400, ['ok' => false, 'error' => $error,
+        'categorias' => array_keys(CMD_CATEGORIAS), 'formas' => array_keys(CMD_FORMAS), 'quien' => cmd_tenedores()]);
+    api_out(201, ['ok' => true]);
+}
+
+if ($ruta === 'gastos' && $metodo === 'GET') {
+    // ?desde=AAAA-MM-DD · ?hasta=AAAA-MM-DD (sin los que están en la papelera)
+    $desde = (string) ($_GET['desde'] ?? ''); $hasta = (string) ($_GET['hasta'] ?? '');
+    $out = array_values(array_filter(cmd_gastos(), function ($g) use ($desde, $hasta) {
+        $f = (string) ($g['fecha'] ?? '');
+        return ($desde === '' || $f >= $desde) && ($hasta === '' || $f <= $hasta);
+    }));
+    api_out(200, ['ok' => true, 'gastos' => $out, 'total' => round(array_sum(array_map(function ($g) { return (float) ($g['monto'] ?? 0); }, $out)), 2)]);
+}
+
+api_out(404, ['ok' => false, 'error' => 'Ruta desconocida. Rutas: ping, pedidos, pedido, entrega, estado, gasto, gastos.']);

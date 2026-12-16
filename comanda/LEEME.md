@@ -88,10 +88,13 @@ puente:tod»).
 | `GET api.php?r=pedido&folio=PT-…` (o `&key=…`) | un pedido completo: cliente, productos, estado, pago, entrega, indicaciones, tarjeta y su vínculo a la ficha |
 | `POST api.php?r=entrega` | anota en un pedido: `destinatario`, `direccion`, `indicaciones`, `tarjeta`, `hora`, `hasta` (solo cambia los campos que vienen) |
 | `POST api.php?r=estado` | `estado`: `nueva`, `confirmada` o `entregada` |
+| `POST api.php?r=gasto` | registra un gasto de un ticket: `fecha`, `monto`, `categoria` (insumos, empaque, envios, vinos, publicidad, comisiones, equipo, otros), `forma` (transferencia, efectivo, mercado_pago, tarjeta, otro), `quien` (David, Jessica, Mercado Pago), `concepto`, `nota`, `tienda`, `idem` |
+| `GET api.php?r=gastos&desde=&hasta=` | los gastos registrados (sin los de la papelera) y su total |
 | `POST api.php?r=pedido` | registra un pedido cerrado por WhatsApp: `nombre`, `items[]`, `whatsapp`, `zona`, `fecha` (AAAA-MM-DD), `total`, `notas`, `confirmado`, `idem` (evita duplicar si se reintenta) |
 
-Los `POST` llevan JSON y nombran el pedido con `folio` o `key`. El puente no borra nada ni toca
-dinero (cobros, gastos, cortes): eso sigue siendo de la comanda web.
+Los `POST` llevan JSON y nombran el pedido con `folio` o `key`. El puente no borra ni edita nada,
+y de dinero solo puede **agregar gastos** (tickets de compra); cobros, cortes y correcciones
+siguen siendo de la comanda web.
 
 **Llaves.** `python -m pato_brain.picandotabla_comanda --nueva-llave tod` (en PATO) crea la llave
 de un agente, la guarda en `secrets/picandotabla-comanda.json` y muestra su huella; la huella se

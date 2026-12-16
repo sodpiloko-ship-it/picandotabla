@@ -506,7 +506,18 @@ function cmd_gasto_add(array $in, string $por): string {
     if ($txt('concepto', 160) === '') return 'Escribe en qué se gastó.';
     $rec = ['id' => bin2hex(random_bytes(6)), 'fecha' => $fecha, 'monto' => $monto, 'categoria' => $cat, 'forma' => $forma,
             'concepto' => $txt('concepto', 160), 'nota' => $txt('nota', 200), 'quien' => $quien, 'por' => $por, 'at' => date('c')];
-    $ok = cmd_json_editar(CMD_GASTOS, function (array $all) use ($rec) { $all = array_values(array_filter($all, 'is_array')); $all[] = $rec; return $all; });
+    // Desde el puente: 'tienda' del ticket e 'idem' (la misma compra no se registra dos veces si el agente reintenta).
+    if ($txt('tienda', 80) !== '') $rec['tienda'] = $txt('tienda', 80);
+    $idem = preg_replace('/[^A-Za-z0-9._:-]/', '', $txt('idem', 80));
+    if ($idem !== '') $rec['idem'] = $idem;
+    $repetido = false;
+    $ok = cmd_json_editar(CMD_GASTOS, function (array $all) use ($rec, $idem, &$repetido) {
+        $all = array_values(array_filter($all, 'is_array'));
+        foreach ($all as $g) if ($idem !== '' && ($g['idem'] ?? '') === $idem) { $repetido = true; return $all; }
+        $all[] = $rec;
+        return $all;
+    });
+    if ($repetido) return 'duplicado';
     return $ok ? '' : 'No se pudo guardar. Inténtalo de nuevo.';
 }
 
