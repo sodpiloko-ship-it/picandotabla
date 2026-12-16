@@ -753,9 +753,7 @@ function cmd_gasto_auto(array $o, ?array $pago): ?array {
     if ($fecha < CMD_INGRESOS_DESDE) return null;
     return ['id' => 'mpc-' . ($o['folio'] ?? ''), 'fecha' => $fecha, 'monto' => (float) $pago['comision'], 'categoria' => 'comisiones', 'forma' => 'mercado_pago',
             'concepto' => 'Comisión de Mercado Pago', 'cliente' => (string) ($o['nombre'] ?? ''), 'folio' => (string) ($o['folio'] ?? ''),
-            // La comisión que descuenta Mercado Pago ya trae su IVA (16 %): se desglosa.
-            'iva' => round((float) $pago['comision'] - (float) $pago['comision'] / 1.16, 2),
-            'nota' => 'Incluye el IVA de la comisión.', 'quien' => CMD_MP, 'por' => 'Mercado Pago', 'auto' => true];
+            'nota' => '', 'quien' => CMD_MP, 'por' => 'Mercado Pago', 'auto' => true];
 }
 
 // ---------- restaurar contraseña por vínculo ----------

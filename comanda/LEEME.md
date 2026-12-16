@@ -63,13 +63,9 @@ se ven siempre, sea cual sea el mes.
   entregado o pagado en línea. Cada gasto lleva categoría, forma de pago y quién lo pagó.
 - **IVA de las ventas**: los precios ya incluyen IVA (tasa en `config.php`, `iva` = 0.16). El IVA
   de una venta es monto − monto / 1.16 y se cuenta sobre lo **cobrado** en el mes (el IVA se causa
-  al cobrar). Dinero muestra IVA de ventas − IVA de gastos = **IVA por pagar (estimado)**, y el
-  Resultado ya lo descuenta. El IVA de los gastos solo se descuenta con factura (CFDI): sin ella,
-  lo que se paga es el IVA de las ventas completo. Cada pedido muestra su IVA y el puente lo da en
-  `iva_incluido`.
-- **IVA de los gastos**: cada gasto guarda el IVA que trae incluido (lo que dice el ticket; el
-  botón «16 %» lo calcula como monto − monto / 1.16). Dinero suma el «IVA incluido en los gastos»
-  del mes. La comisión de Mercado Pago ya trae su IVA y se desglosa sola.
+  al cobrar). Dinero lo muestra como **IVA por pagar** y el Resultado ya lo descuenta. Los gastos
+  NO llevan IVA (David, 2026-12-15: «para simplificar»): no se resta IVA de compras. Cada pedido
+  muestra su IVA y el puente lo da en `iva_incluido`.
 - **Quién tiene el dinero**: cada ingreso dice quién lo recibió y cada gasto quién lo pagó
   (`cajas` y `personas` en `config.php`, más la cuenta de Mercado Pago). Un **corte de caja** fija
   el saldo de una persona a una fecha («al 13 de diciembre David tiene $3,000»); desde ahí solo
@@ -97,8 +93,8 @@ puente:tod»).
 | `GET api.php?r=pedido&folio=PT-…` (o `&key=…`) | un pedido completo: cliente, productos, estado, pago, entrega, indicaciones, tarjeta y su vínculo a la ficha |
 | `POST api.php?r=entrega` | anota en un pedido: `destinatario`, `direccion`, `indicaciones`, `tarjeta`, `hora`, `hasta` (solo cambia los campos que vienen) |
 | `POST api.php?r=estado` | `estado`: `nueva`, `confirmada` o `entregada` |
-| `POST api.php?r=gasto` | registra un gasto de un ticket: `fecha`, `monto`, `categoria` (insumos, empaque, envios, vinos, publicidad, comisiones, equipo, otros), `forma` (transferencia, efectivo, mercado_pago, tarjeta, otro), `quien` (David, Jessica, Mercado Pago), `concepto`, `nota`, `tienda`, `iva` (IVA incluido en el monto), `idem` |
-| `POST api.php?r=gasto_corregir` | corrige, por su `idem`, un gasto que registró el puente (no los capturados a mano): `quien`, `forma`, `categoria`, `fecha`, `monto`, `iva`, `concepto`, `nota`, `tienda` |
+| `POST api.php?r=gasto` | registra un gasto de un ticket: `fecha`, `monto`, `categoria` (insumos, empaque, envios, vinos, publicidad, comisiones, equipo, otros), `forma` (transferencia, efectivo, mercado_pago, tarjeta, otro), `quien` (David, Jessica, Mercado Pago), `concepto`, `nota`, `tienda`, `idem` |
+| `POST api.php?r=gasto_corregir` | corrige, por su `idem`, un gasto que registró el puente (no los capturados a mano): `quien`, `forma`, `categoria`, `fecha`, `monto`, `concepto`, `nota`, `tienda` |
 | `GET api.php?r=gastos&desde=&hasta=` | los gastos registrados (sin los de la papelera) y su total |
 | `POST api.php?r=pedido` | registra un pedido cerrado por WhatsApp: `nombre`, `items[]`, `whatsapp`, `zona`, `fecha` (AAAA-MM-DD), `total`, `notas`, `confirmado`, `idem` (evita duplicar si se reintenta) |
 
