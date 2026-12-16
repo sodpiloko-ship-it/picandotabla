@@ -569,6 +569,11 @@ usort($gastos, function ($a, $b) { return strcmp((string) ($b['fecha'] ?? ''), (
 $gasMes = array_values(array_filter($gastos, function ($g) use ($mes) { return strncmp((string) ($g['fecha'] ?? ''), $mes, 7) === 0; }));
 $gastadoMes = array_sum(array_map(function ($g) { return (float) ($g['monto'] ?? 0); }, $gasMes));
 $ivaGastosMes = array_sum(array_map(function ($g) { return (float) ($g['iva'] ?? 0); }, $gasMes));   // IVA incluido en lo gastado
+// IVA de las ventas: el que viene incluido en lo COBRADO en el mes (el IVA se causa al cobrar).
+$ivaTasaTxt = rtrim(rtrim(number_format(cmd_iva_tasa() * 100, 2), '0'), '.') . ' %';
+$ivaVentasMes = cmd_iva_incluido($cobradoMes);
+$ivaPorPagar = round($ivaVentasMes - $ivaGastosMes, 2);              // estimado: el de gastos solo se acredita con factura
+$resultadoMes = round($cobradoMes - $gastadoMes - $ivaPorPagar, 2);  // lo que le queda al negocio ya sin IVA
 $saldos = cmd_saldos($ingresos, $gastos);
 $soy = cmd_quien_soy($yo);
 $leads = cmd_leads();
@@ -743,6 +748,9 @@ foreach ($cobros as $i) {
        . '<div class="der num">' . cmd_dinero((float) $i['monto']) . '</div></div>';
 }
 echo '<div class="renglon total-caja"><div><b>Entró</b></div><div class="der num pos"><b>' . cmd_dinero($entro) . '</b></div></div>';
+echo '<div class="renglon"><div>IVA de la venta (' . cmd_esc($ivaTasaTxt) . ')<span class="peq">Incluido en el precio: ' . cmd_dinero(cmd_iva_incluido($f['total'])) . ' del total'
+   . ($f['cobrado'] > 0 && abs($f['cobrado'] - $f['total']) > 0.01 ? '; ' . cmd_dinero(cmd_iva_incluido($f['cobrado'])) . ' de lo cobrado' : '') . '</span></div>'
+   . '<div class="der num">' . cmd_dinero(cmd_iva_incluido($f['cobrado'] > 0 ? $f['cobrado'] : $f['total'])) . '</div></div>';
 if ($f['falta'] > 0) {
     echo '<form method="post" class="cobro" style="border-top:0;margin-top:6px"><input type="hidden" name="accion" value="ingreso">' . $oculto
        . '<input type="hidden" name="pedido" value="' . cmd_esc($k) . '">'
@@ -815,7 +823,8 @@ echo $kpi('Nuevas', (string) $cuenta['nueva'], 'Por confirmar', $cuenta['nueva']
    . $kpi('Vendido', cmd_dinero($vendido), $pl($ventasMes, 'venta', 'ventas') . ' del mes (confirmadas o pagadas)')
    . $kpi('Cobrado', cmd_dinero($cobradoMes), $registroAbierto ? $pl(count($ingMes), 'ingreso registrado', 'ingresos registrados') : 'El registro empieza en dic 2026', 'pos', 'dinero')
    . $kpi('Gastado', cmd_dinero($gastadoMes), $pl(count($gasMes), 'gasto registrado', 'gastos registrados'), $gastadoMes > 0 ? 'neg' : '', 'gasto')
-   . $kpi('Resultado', cmd_dinero($cobradoMes - $gastadoMes), 'Cobrado menos gastado', $cobradoMes - $gastadoMes < 0 ? 'neg' : 'pos')
+   . $kpi('IVA por pagar', cmd_dinero($ivaPorPagar), 'IVA de ventas ' . cmd_dinero($ivaVentasMes) . ' − IVA de gastos ' . cmd_dinero($ivaGastosMes), $ivaPorPagar > 0 ? 'warn' : '', 'dinero')
+   . $kpi('Resultado', cmd_dinero($resultadoMes), 'Cobrado − gastado − IVA por pagar', $resultadoMes < 0 ? 'neg' : 'pos')
    . $kpi('Por cobrar', cmd_dinero($porCobrar), $pl(count($pendientes), 'venta sin cobro completo', 'ventas sin cobro completo'), $porCobrar > 0 ? 'warn' : '', 'porcobrar')
    . $kpi('Leads de eventos', (string) $leadsAbiertos, $cotizado > 0 ? 'Abiertos · ' . cmd_dinero($cotizado) . ' cotizado' : 'Abiertos, de ' . count($eventos) . ' solicitudes', $leadsAbiertos ? 'warn' : '', 'leads');
 ?>
@@ -985,6 +994,7 @@ foreach ($filas as $f) {
        . '<td class="m num"><span class="monto">' . cmd_dinero($f['total']) . '</span>'
        // Lo que de verdad entró por este pedido: lo cobrado menos la comisión de Mercado Pago.
        . ($f['cobrado'] > 0 ? '<span class="peq pos">Entró ' . cmd_dinero(round($f['cobrado'] - (float) $f['comision'], 2)) . '</span>'
+            . '<span class="peq">IVA ' . cmd_dinero(cmd_iva_incluido($f['cobrado'])) . '</span>'
             . ($f['comision'] === null ? '<span class="peq">comisión por confirmar</span>'
                : ($f['comision'] > 0 ? '<span class="peq">comisión −' . cmd_dinero($f['comision']) . '</span>' : '')) : '')
        . '</td>'
@@ -1205,12 +1215,21 @@ foreach ($saldos as $q => $s) {
     </div>
     <div class="caja">
       <h2>Resultado de <?= cmd_esc(cmd_mes_txt($mes)) ?></h2>
-      <div class="cifra num <?= $cobradoMes - $gastadoMes < 0 ? 'neg' : 'pos' ?>"><?= cmd_dinero($cobradoMes - $gastadoMes) ?></div>
-      <div class="peq">Cobrado menos gastado</div>
+      <div class="cifra num <?= $resultadoMes < 0 ? 'neg' : 'pos' ?>"><?= cmd_dinero($resultadoMes) ?></div>
+      <div class="peq">Lo que le queda al negocio: cobrado − gastado − IVA por pagar</div>
       <div style="margin-top:14px">
         <div class="renglon"><div>Cobrado</div><div class="der num pos"><?= cmd_dinero($cobradoMes) ?></div></div>
-        <div class="renglon"><div>Gastado</div><div class="der num neg"><?= cmd_dinero($gastadoMes) ?></div></div>
-        <div class="renglon"><div>IVA incluido en los gastos<span class="peq">Lo que dicen los tickets (16 %), comisiones de Mercado Pago incluidas</span></div><div class="der num"><?= cmd_dinero($ivaGastosMes) ?></div></div>
+        <div class="renglon"><div>Gastado</div><div class="der num neg">−<?= cmd_dinero($gastadoMes) ?></div></div>
+        <div class="renglon"><div>IVA por pagar (estimado)</div><div class="der num warn">−<?= cmd_dinero($ivaPorPagar) ?></div></div>
+        <div class="renglon total-caja"><div><b>Resultado</b></div><div class="der num"><b><?= cmd_dinero($resultadoMes) ?></b></div></div>
+      </div>
+      <h2 style="margin-top:18px">IVA del mes (<?= cmd_esc($ivaTasaTxt) ?>)</h2>
+      <div>
+        <div class="renglon"><div>IVA de las ventas<span class="peq">Incluido en lo cobrado: los precios ya traen IVA</span></div><div class="der num"><?= cmd_dinero($ivaVentasMes) ?></div></div>
+        <div class="renglon"><div>IVA de los gastos<span class="peq">Lo que dicen los tickets, comisiones de Mercado Pago incluidas. Solo se descuenta con factura (CFDI)</span></div><div class="der num">−<?= cmd_dinero($ivaGastosMes) ?></div></div>
+        <div class="renglon total-caja"><div><b>IVA por pagar</b><span class="peq">Estimado. Sin facturas de los gastos, sería el IVA de las ventas completo</span></div><div class="der num warn"><b><?= cmd_dinero($ivaPorPagar) ?></b></div></div>
+      </div>
+      <div style="margin-top:14px">
         <div class="renglon"><div>Vendido en el mes</div><div class="der num"><?= cmd_dinero($vendido) ?></div></div>
         <div class="renglon"><div>Por cobrar</div><div class="der num<?= $porCobrar > 0 ? ' warn' : '' ?>"><?= cmd_dinero($porCobrar) ?></div></div>
       </div>

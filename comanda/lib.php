@@ -857,7 +857,8 @@ function cmd_pedido_vista(array $o, array $estados, array $entregas): array {
         'key' => $key, 'folio' => $s($o['folio'] ?? ''), 'recibido' => $s($o['at'] ?? ''),
         'nombre' => $s($o['nombre'] ?? ''), 'whatsapp' => $s($o['whatsapp'] ?? ''), 'zona' => $s($o['zona'] ?? ''),
         'items' => array_values(array_map($s, (array) ($o['items'] ?? []))), 'notas' => $s($o['notas'] ?? ''),
-        'total' => (float) ($o['total'] ?? 0), 'origen' => $s($o['origen'] ?? '') ?: 'sitio web',
+        'total' => (float) ($o['total'] ?? 0), 'iva_incluido' => cmd_iva_incluido((float) ($o['total'] ?? 0)),
+        'origen' => $s($o['origen'] ?? '') ?: 'sitio web',
         'estado' => cmd_estado_de($estados, $key),
         'estado_por' => $s($estados[$key]['por'] ?? ''), 'estado_cuando' => $s($estados[$key]['at'] ?? ''),
         'fecha_escrita' => $s($o['fecha'] ?? ''), 'fecha_entrega' => cmd_fecha_iso($o, $pago),
@@ -875,4 +876,15 @@ function cmd_pedido_vista(array $o, array $estados, array $entregas): array {
         ],
         'ver' => rtrim((string) (cmd_cfg()['base'] ?? 'https://picandotabla.com/comanda'), '/') . '/?pedido=' . $key,
     ];
+}
+
+// ---------- IVA de las ventas ----------
+// Los precios de Picando Tabla ya incluyen IVA (lo que paga el cliente es el total). Tasa en config 'iva'
+// (por omisión 16 %). El IVA de una venta es la parte incluida: monto − monto / (1 + tasa).
+function cmd_iva_tasa(): float {
+    $t = cmd_cfg()['iva'] ?? 0.16;
+    return is_numeric($t) && (float) $t >= 0 && (float) $t < 1 ? (float) $t : 0.16;
+}
+function cmd_iva_incluido(float $monto): float {
+    return round($monto - $monto / (1 + cmd_iva_tasa()), 2);
 }

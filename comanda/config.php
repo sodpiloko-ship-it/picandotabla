@@ -12,6 +12,8 @@ return [
         'jesicka623@gmail.com',
         'contacto@picandotabla.com',
     ],
+    // IVA de las ventas: los precios lo traen incluido. Tasa (0.16 = 16 %).
+    'iva' => 0.16,
     // Quién guarda dinero del negocio (registro de ingresos y gastos) y a quién corresponde cada correo.
     'cajas' => ['David', 'Jessica'],
     'personas' => [

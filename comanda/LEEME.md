@@ -61,6 +61,12 @@ se ven siempre, sea cual sea el mes.
   aprobados de Mercado Pago entran solos (monto pagado por el cliente, sin descontar comisión); lo
   demás se captura en «Ventas por registrar» o como ingreso suelto. Venta = pedido confirmado,
   entregado o pagado en línea. Cada gasto lleva categoría, forma de pago y quién lo pagó.
+- **IVA de las ventas**: los precios ya incluyen IVA (tasa en `config.php`, `iva` = 0.16). El IVA
+  de una venta es monto − monto / 1.16 y se cuenta sobre lo **cobrado** en el mes (el IVA se causa
+  al cobrar). Dinero muestra IVA de ventas − IVA de gastos = **IVA por pagar (estimado)**, y el
+  Resultado ya lo descuenta. El IVA de los gastos solo se descuenta con factura (CFDI): sin ella,
+  lo que se paga es el IVA de las ventas completo. Cada pedido muestra su IVA y el puente lo da en
+  `iva_incluido`.
 - **IVA de los gastos**: cada gasto guarda el IVA que trae incluido (lo que dice el ticket; el
   botón «16 %» lo calcula como monto − monto / 1.16). Dinero suma el «IVA incluido en los gastos»
   del mes. La comisión de Mercado Pago ya trae su IVA y se desglosa sola.
