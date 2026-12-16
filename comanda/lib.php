@@ -504,8 +504,12 @@ function cmd_gasto_add(array $in, string $por): string {
     if (!in_array($quien, cmd_tenedores(), true)) return 'Elige quién pagó.';
     $txt = function ($k, $n) use ($in) { return cmd_corta(strip_tags(trim((string) ($in[$k] ?? ''))), $n); };
     if ($txt('concepto', 160) === '') return 'Escribe en qué se gastó.';
+    // IVA incluido en el monto (lo que dice el ticket; 16 % = monto − monto / 1.16). Vacío = sin IVA.
+    $iva = trim((string) ($in['iva'] ?? ''));
+    if ($iva !== '' && (!is_numeric($iva) || (float) $iva < 0 || (float) $iva >= $monto)) return 'El IVA debe ser menor que el monto.';
     $rec = ['id' => bin2hex(random_bytes(6)), 'fecha' => $fecha, 'monto' => $monto, 'categoria' => $cat, 'forma' => $forma,
             'concepto' => $txt('concepto', 160), 'nota' => $txt('nota', 200), 'quien' => $quien, 'por' => $por, 'at' => date('c')];
+    if ($iva !== '' && (float) $iva > 0) $rec['iva'] = round((float) $iva, 2);
     // Desde el puente: 'tienda' del ticket e 'idem' (la misma compra no se registra dos veces si el agente reintenta).
     if ($txt('tienda', 80) !== '') $rec['tienda'] = $txt('tienda', 80);
     $idem = preg_replace('/[^A-Za-z0-9._:-]/', '', $txt('idem', 80));
@@ -519,6 +523,39 @@ function cmd_gasto_add(array $in, string $por): string {
     });
     if ($repetido) return 'duplicado';
     return $ok ? '' : 'No se pudo guardar. Inténtalo de nuevo.';
+}
+
+// Corrige un gasto que registró el PUENTE (lo identifica su 'idem'). Los capturados a mano en la comanda no se
+// tocan por esta vía. Solo cambia los campos que vienen y los valida como el alta. Devuelve '' o el motivo.
+function cmd_gasto_corregir(string $idem, array $in, string $por): string {
+    if ($idem === '') return 'Falta el idem del gasto.';
+    $error = 'No hay un gasto del puente con ese idem.';
+    cmd_json_editar(CMD_GASTOS, function (array $all) use ($idem, $in, $por, &$error) {
+        foreach ($all as $k => $g) {
+            if (!is_array($g) || ($g['idem'] ?? '') !== $idem || strpos((string) ($g['por'] ?? ''), 'puente:') !== 0) continue;
+            $n = $g;
+            if (array_key_exists('quien', $in)) { if (!in_array((string) $in['quien'], cmd_tenedores(), true)) { $error = 'Quién pagó no es válido.'; return $all; } $n['quien'] = (string) $in['quien']; }
+            if (array_key_exists('forma', $in)) { if (!isset(CMD_FORMAS[(string) $in['forma']])) { $error = 'Forma de pago no válida.'; return $all; } $n['forma'] = (string) $in['forma']; }
+            if (array_key_exists('categoria', $in)) { if (!isset(CMD_CATEGORIAS[(string) $in['categoria']])) { $error = 'Categoría no válida.'; return $all; } $n['categoria'] = (string) $in['categoria']; }
+            if (array_key_exists('fecha', $in)) {
+                $f = (string) $in['fecha'];
+                if (preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $f, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || $f < CMD_INGRESOS_DESDE || $f > date('Y-m-d')) { $error = 'Fecha no válida.'; return $all; }
+                $n['fecha'] = $f;
+            }
+            if (array_key_exists('monto', $in)) { $v = is_numeric($in['monto']) ? round((float) $in['monto'], 2) : 0.0; if ($v <= 0 || $v > 1000000) { $error = 'Monto no válido.'; return $all; } $n['monto'] = $v; }
+            if (array_key_exists('iva', $in)) {
+                $v = trim((string) $in['iva']);
+                if ($v !== '' && (!is_numeric($v) || (float) $v < 0 || (float) $v >= (float) $n['monto'])) { $error = 'El IVA debe ser menor que el monto.'; return $all; }
+                if ($v === '' || (float) $v == 0.0) unset($n['iva']); else $n['iva'] = round((float) $v, 2);
+            }
+            foreach (['concepto' => 160, 'nota' => 200, 'tienda' => 80] as $c => $largo) if (array_key_exists($c, $in)) $n[$c] = cmd_corta(strip_tags(trim((string) $in[$c])), $largo);
+            $n['corregido'] = date('c'); $n['corregido_por'] = $por;
+            $all[$k] = $n; $error = '';
+            return $all;
+        }
+        return $all;
+    });
+    return $error;
 }
 
 function cmd_gasto_del(string $id, string $por = ''): void { cmd_mov_papelera(CMD_GASTOS, $id, true, $por); }
@@ -716,7 +753,9 @@ function cmd_gasto_auto(array $o, ?array $pago): ?array {
     if ($fecha < CMD_INGRESOS_DESDE) return null;
     return ['id' => 'mpc-' . ($o['folio'] ?? ''), 'fecha' => $fecha, 'monto' => (float) $pago['comision'], 'categoria' => 'comisiones', 'forma' => 'mercado_pago',
             'concepto' => 'Comisión de Mercado Pago', 'cliente' => (string) ($o['nombre'] ?? ''), 'folio' => (string) ($o['folio'] ?? ''),
-            'nota' => '', 'quien' => CMD_MP, 'por' => 'Mercado Pago', 'auto' => true];
+            // La comisión que descuenta Mercado Pago ya trae su IVA (16 %): se desglosa.
+            'iva' => round((float) $pago['comision'] - (float) $pago['comision'] / 1.16, 2),
+            'nota' => 'Incluye el IVA de la comisión.', 'quien' => CMD_MP, 'por' => 'Mercado Pago', 'auto' => true];
 }
 
 // ---------- restaurar contraseña por vínculo ----------

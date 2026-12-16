@@ -151,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         cmd_volver($mes, $ok ? 'Entrega guardada.' : 'No se guardó: revisa la hora (formato 24 h, por ejemplo 14:30).');
     } elseif ($accion === 'gasto' && $yo && cmd_csrf_ok($_POST['csrf'] ?? null)) {
-        $error = cmd_gasto_add(array_intersect_key($_POST, array_flip(['fecha', 'monto', 'categoria', 'forma', 'quien', 'concepto', 'nota'])), $yo);
+        $error = cmd_gasto_add(array_intersect_key($_POST, array_flip(['fecha', 'monto', 'iva', 'categoria', 'forma', 'quien', 'concepto', 'nota'])), $yo);
         cmd_volver($mes, $error === '' ? 'Gasto registrado.' : 'No se registró el gasto: ' . $error);
     } elseif ($accion === 'gasto_borrar' && $yo && cmd_csrf_ok($_POST['csrf'] ?? null)) {
         cmd_gasto_del((string) ($_POST['id'] ?? ''), $yo);
@@ -568,6 +568,7 @@ $gastos = array_merge(cmd_gastos(), $gastosAuto);
 usort($gastos, function ($a, $b) { return strcmp((string) ($b['fecha'] ?? ''), (string) ($a['fecha'] ?? '')) ?: strcmp((string) ($b['at'] ?? ''), (string) ($a['at'] ?? '')); });
 $gasMes = array_values(array_filter($gastos, function ($g) use ($mes) { return strncmp((string) ($g['fecha'] ?? ''), $mes, 7) === 0; }));
 $gastadoMes = array_sum(array_map(function ($g) { return (float) ($g['monto'] ?? 0); }, $gasMes));
+$ivaGastosMes = array_sum(array_map(function ($g) { return (float) ($g['iva'] ?? 0); }, $gasMes));   // IVA incluido en lo gastado
 $saldos = cmd_saldos($ingresos, $gastos);
 $soy = cmd_quien_soy($yo);
 $leads = cmd_leads();
@@ -1209,6 +1210,7 @@ foreach ($saldos as $q => $s) {
       <div style="margin-top:14px">
         <div class="renglon"><div>Cobrado</div><div class="der num pos"><?= cmd_dinero($cobradoMes) ?></div></div>
         <div class="renglon"><div>Gastado</div><div class="der num neg"><?= cmd_dinero($gastadoMes) ?></div></div>
+        <div class="renglon"><div>IVA incluido en los gastos<span class="peq">Lo que dicen los tickets (16 %), comisiones de Mercado Pago incluidas</span></div><div class="der num"><?= cmd_dinero($ivaGastosMes) ?></div></div>
         <div class="renglon"><div>Vendido en el mes</div><div class="der num"><?= cmd_dinero($vendido) ?></div></div>
         <div class="renglon"><div>Por cobrar</div><div class="der num<?= $porCobrar > 0 ? ' warn' : '' ?>"><?= cmd_dinero($porCobrar) ?></div></div>
       </div>
@@ -1230,7 +1232,9 @@ if (!$porCat) echo '<p class="peq">Aún no hay gastos registrados este mes.</p>'
       <form method="post" class="forma" style="margin-top:0">
         <input type="hidden" name="accion" value="gasto"><?= $oculto ?>
         <label class="c ancho"><span>En qué se gastó</span><input name="concepto" required maxlength="160" placeholder="Ej. Quesos y carnes para pedidos del viernes"></label>
-        <label class="c"><span>Monto $</span><input name="monto" type="number" step="0.01" min="1" required inputmode="decimal"></label>
+        <label class="c"><span>Monto $ (total del ticket)</span><input name="monto" type="number" step="0.01" min="1" required inputmode="decimal"></label>
+        <label class="c"><span>IVA incluido $</span><span class="barra" style="flex-wrap:nowrap"><input name="iva" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0 si no trae" style="min-width:0;flex:1">
+          <button class="chip" type="button" title="Calcula el 16 % incluido en el monto" onclick="var f=this.form,m=parseFloat(f.monto.value);if(m>0)f.iva.value=(m-m/1.16).toFixed(2)">16 %</button></span></label>
         <label class="c"><span>Categoría</span><select name="categoria"><?php foreach (CMD_CATEGORIAS as $v => $t) echo '<option value="' . cmd_esc($v) . '">' . cmd_esc($t) . '</option>'; ?></select></label>
         <label class="c"><span>Quién pagó</span><select name="quien"><?= $quienOpts($soy) ?></select></label>
         <label class="c"><span>Forma de pago</span><select name="forma"><?= $formas ?></select></label>
@@ -1337,7 +1341,8 @@ foreach ($movs as $mv) {
        . '<td data-t="Categoría">' . cmd_esc($cat) . ($auto ? ' <span class="et p-pagado">Automático</span>' : '') . '</td>'
        . '<td data-t="Forma">' . cmd_esc(CMD_FORMAS[$i['forma'] ?? ''] ?? (string) ($i['forma'] ?? '')) . '</td>'
        . '<td data-t="' . ($tipo === 'gasto' ? 'Pagó' : 'Recibió') . '">' . cmd_esc(($i['quien'] ?? '') !== '' ? (string) $i['quien'] : 'Sin asignar') . '</td>'
-       . '<td class="m num"><span class="monto ' . ($tipo === 'gasto' ? 'neg' : 'pos') . '">' . ($tipo === 'gasto' ? '−' : '') . cmd_dinero((float) $i['monto']) . '</span></td><td>';
+       . '<td class="m num"><span class="monto ' . ($tipo === 'gasto' ? 'neg' : 'pos') . '">' . ($tipo === 'gasto' ? '−' : '') . cmd_dinero((float) $i['monto']) . '</span>'
+       . (!empty($i['iva']) ? '<span class="peq">IVA ' . cmd_dinero((float) $i['iva']) . '</span>' : '') . '</td><td>';
     if (!$auto) {
         echo '<div class="acc"><form method="post" onsubmit="return confirm(\'¿Mandar este movimiento a la papelera? Se puede restaurar.\')"><input type="hidden" name="accion" value="' . ($tipo === 'gasto' ? 'gasto_borrar' : 'ingreso_borrar') . '">' . $oculto
            . '<input type="hidden" name="id" value="' . cmd_esc((string) ($i['id'] ?? '')) . '"><button class="chip borra">Eliminar</button></form></div>';

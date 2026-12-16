@@ -61,6 +61,9 @@ se ven siempre, sea cual sea el mes.
   aprobados de Mercado Pago entran solos (monto pagado por el cliente, sin descontar comisión); lo
   demás se captura en «Ventas por registrar» o como ingreso suelto. Venta = pedido confirmado,
   entregado o pagado en línea. Cada gasto lleva categoría, forma de pago y quién lo pagó.
+- **IVA de los gastos**: cada gasto guarda el IVA que trae incluido (lo que dice el ticket; el
+  botón «16 %» lo calcula como monto − monto / 1.16). Dinero suma el «IVA incluido en los gastos»
+  del mes. La comisión de Mercado Pago ya trae su IVA y se desglosa sola.
 - **Quién tiene el dinero**: cada ingreso dice quién lo recibió y cada gasto quién lo pagó
   (`cajas` y `personas` en `config.php`, más la cuenta de Mercado Pago). Un **corte de caja** fija
   el saldo de una persona a una fecha («al 13 de diciembre David tiene $3,000»); desde ahí solo
@@ -88,12 +91,13 @@ puente:tod»).
 | `GET api.php?r=pedido&folio=PT-…` (o `&key=…`) | un pedido completo: cliente, productos, estado, pago, entrega, indicaciones, tarjeta y su vínculo a la ficha |
 | `POST api.php?r=entrega` | anota en un pedido: `destinatario`, `direccion`, `indicaciones`, `tarjeta`, `hora`, `hasta` (solo cambia los campos que vienen) |
 | `POST api.php?r=estado` | `estado`: `nueva`, `confirmada` o `entregada` |
-| `POST api.php?r=gasto` | registra un gasto de un ticket: `fecha`, `monto`, `categoria` (insumos, empaque, envios, vinos, publicidad, comisiones, equipo, otros), `forma` (transferencia, efectivo, mercado_pago, tarjeta, otro), `quien` (David, Jessica, Mercado Pago), `concepto`, `nota`, `tienda`, `idem` |
+| `POST api.php?r=gasto` | registra un gasto de un ticket: `fecha`, `monto`, `categoria` (insumos, empaque, envios, vinos, publicidad, comisiones, equipo, otros), `forma` (transferencia, efectivo, mercado_pago, tarjeta, otro), `quien` (David, Jessica, Mercado Pago), `concepto`, `nota`, `tienda`, `iva` (IVA incluido en el monto), `idem` |
+| `POST api.php?r=gasto_corregir` | corrige, por su `idem`, un gasto que registró el puente (no los capturados a mano): `quien`, `forma`, `categoria`, `fecha`, `monto`, `iva`, `concepto`, `nota`, `tienda` |
 | `GET api.php?r=gastos&desde=&hasta=` | los gastos registrados (sin los de la papelera) y su total |
 | `POST api.php?r=pedido` | registra un pedido cerrado por WhatsApp: `nombre`, `items[]`, `whatsapp`, `zona`, `fecha` (AAAA-MM-DD), `total`, `notas`, `confirmado`, `idem` (evita duplicar si se reintenta) |
 
 Los `POST` llevan JSON y nombran el pedido con `folio` o `key`. El puente no borra ni edita nada,
-y de dinero solo puede **agregar gastos** (tickets de compra); cobros, cortes y correcciones
+y de dinero solo puede **agregar gastos** (tickets de compra) y corregir los que él mismo registró; cobros, cortes y correcciones
 siguen siendo de la comanda web.
 
 **Llaves.** `python -m pato_brain.picandotabla_comanda --nueva-llave tod` (en PATO) crea la llave

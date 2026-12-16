@@ -149,7 +149,7 @@ if ($ruta === 'pedido' && $metodo === 'POST') {
 if ($ruta === 'gasto' && $metodo === 'POST') {
     // Gasto de un ticket de compra. Campos: fecha (AAAA-MM-DD), monto, categoria, forma, quien, concepto, nota,
     // tienda, idem. Mismas reglas que el formulario de Dinero; no edita ni borra gastos ya registrados.
-    $campos = array_intersect_key($in, array_flip(['fecha', 'monto', 'categoria', 'forma', 'quien', 'concepto', 'nota', 'tienda', 'idem']));
+    $campos = array_intersect_key($in, array_flip(['fecha', 'monto', 'iva', 'categoria', 'forma', 'quien', 'concepto', 'nota', 'tienda', 'idem']));
     foreach ($campos as $k => $v) if (!is_scalar($v)) api_out(400, ['ok' => false, 'error' => 'El campo ' . $k . ' debe ser texto o número.']);
     $error = cmd_gasto_add($campos, $por);
     $bitacora('gasto', (string) ($campos['idem'] ?? ''), $error === '' || $error === 'duplicado');
@@ -159,6 +159,18 @@ if ($ruta === 'gasto' && $metodo === 'POST') {
     api_out(201, ['ok' => true]);
 }
 
+if ($ruta === 'gasto_corregir' && $metodo === 'POST') {
+    // Corrige un gasto que registró el puente, por su idem (quién pagó, forma, categoría, fecha, monto, textos).
+    $campos = array_intersect_key($in, array_flip(['quien', 'forma', 'categoria', 'fecha', 'monto', 'iva', 'concepto', 'nota', 'tienda']));
+    foreach ($campos as $k => $v) if (!is_scalar($v)) api_out(400, ['ok' => false, 'error' => 'El campo ' . $k . ' debe ser texto o número.']);
+    if (!$campos) api_out(400, ['ok' => false, 'error' => 'No viene ningún campo que corregir.']);
+    $idem = is_scalar($in['idem'] ?? null) ? (string) $in['idem'] : '';
+    $error = cmd_gasto_corregir($idem, $campos, $por);
+    $bitacora('gasto_corregir', $idem, $error === '');
+    if ($error !== '') api_out($error === 'No hay un gasto del puente con ese idem.' ? 404 : 400, ['ok' => false, 'error' => $error]);
+    api_out(200, ['ok' => true]);
+}
+
 if ($ruta === 'gastos' && $metodo === 'GET') {
     // ?desde=AAAA-MM-DD · ?hasta=AAAA-MM-DD (sin los que están en la papelera)
     $desde = (string) ($_GET['desde'] ?? ''); $hasta = (string) ($_GET['hasta'] ?? '');
@@ -166,7 +178,8 @@ if ($ruta === 'gastos' && $metodo === 'GET') {
         $f = (string) ($g['fecha'] ?? '');
         return ($desde === '' || $f >= $desde) && ($hasta === '' || $f <= $hasta);
     }));
-    api_out(200, ['ok' => true, 'gastos' => $out, 'total' => round(array_sum(array_map(function ($g) { return (float) ($g['monto'] ?? 0); }, $out)), 2)]);
+    api_out(200, ['ok' => true, 'gastos' => $out, 'total' => round(array_sum(array_map(function ($g) { return (float) ($g['monto'] ?? 0); }, $out)), 2),
+                  'iva' => round(array_sum(array_map(function ($g) { return (float) ($g['iva'] ?? 0); }, $out)), 2)]);
 }
 
-api_out(404, ['ok' => false, 'error' => 'Ruta desconocida. Rutas: ping, pedidos, pedido, entrega, estado, gasto, gastos.']);
+api_out(404, ['ok' => false, 'error' => 'Ruta desconocida. Rutas: ping, pedidos, pedido, entrega, estado, gasto, gasto_corregir, gastos.']);
