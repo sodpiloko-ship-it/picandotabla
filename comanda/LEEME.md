@@ -50,7 +50,7 @@ se ven siempre, sea cual sea el mes.
 - **Indicaciones del pedido**: en cada pedido, «Agregar indicaciones» guarda quién recibe, la
   dirección de entrega, las indicaciones para armarlo y el mensaje de la tarjeta. Se ven en la
   fila del pedido y en Entregas. Viven en `entregas.json`, junto al horario y el punto del mapa.
-- **Calendario**: solo las entregas del mes en su día (las solicitudes de eventos ya no se pintan aquí); tocar un día abre **Entregas** en esa fecha. La
+- **Calendario**: solo las entregas PAGADAS (en línea o con algún cobro registrado) del mes en su día (las solicitudes de eventos ya no se pintan aquí); tocar un día abre **Entregas** en esa fecha. La
   fecha se lee de lo que escribió el cliente (`cmd_fecha_iso` en `lib.php`); lo que no se entiende
   cae en «Sin fecha clara». El registro manual pide la fecha con selector (`fecha_iso`).
 - **Entregas**: por pedido, hora y ventana pactadas, dirección y un punto en el mapa (se marca

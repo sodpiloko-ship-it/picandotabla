@@ -602,7 +602,8 @@ usort($leadFilas, function ($a, $b) {
 // Calendario del mes: entregas (por su fecha), eventos solicitados e ingresos por día.
 $cal = [];
 foreach ($filas as $f) {
-    if ($f['entrega'] === null || $f['abandonado'] || $f['cod'] === 'reembolsado') continue;
+    // El calendario solo lleva lo pagado (en línea o con algún cobro registrado): lo no pagado no es una entrega segura.
+    if ($f['entrega'] === null || $f['abandonado'] || $f['cod'] === 'reembolsado' || !($f['cod'] === 'pagado' || $f['cobrado'] > 0)) continue;
     $cal[$f['entrega']]['entregas'][] = $f;
 }
 foreach ($cal as $iso => $dd) {
