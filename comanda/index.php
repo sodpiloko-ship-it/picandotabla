@@ -495,6 +495,9 @@ if ($avisoPago !== '') $msg = trim($msg . ' ' . $avisoPago);
 $ingresos = cmd_ingresos_manuales();
 $gastosAuto = [];   // comisiones de Mercado Pago
 $entregas = cmd_entregas();
+// Pagos unidos a una orden principal: sus ingresos se cuentan por su cuenta, pero la fila es la de la principal.
+$uniones = cmd_uniones(); $unionInv = cmd_uniones_inversa($uniones); $unidoA = [];   // clave del pago unido => clave de la principal
+foreach ($orders as $o) { $pf = (string) ($o['folio'] ?? ''); if ($pf !== '' && isset($unionInv[$pf])) $unidoA[cmd_key($o)] = $unionInv[$pf]; }
 $filas = [];
 foreach ($orders as $o) {
     $key = cmd_key($o);
@@ -507,6 +510,9 @@ foreach ($orders as $o) {
     $comi = cmd_gasto_auto($o, $pago);
     if ($comi !== null) $gastosAuto[] = $comi;
     if (isset($papelera['pedido:' . $key])) { $basura['pedido'][] = $o; continue; }
+    if (isset($unidoA[$key])) continue;                    // pago unido a otra orden: no es una fila aparte
+    $pago = cmd_pago_unido($o, $pago, $uniones);           // la principal muestra la suma de sus pagos
+    $cod = $pago === null ? '' : (['pagado' => 'pagado', 'pendiente' => 'pendiente', 'reembolsado' => 'reembolsado'][$pago['estado'] ?? ''] ?? 'sinpagar');
     $filas[$key] = [
         'o' => $o, 'key' => $key, 'estado' => $estado, 'pago' => $pago, 'cod' => $cod,
         'dia' => $at ? $at->format('Y-m-d') : '', 'rhora' => $at ? $at->format('H:i') : '',
@@ -543,6 +549,7 @@ foreach ($orders as $o) {
 usort($ingresos, function ($a, $b) { return strcmp((string) ($b['fecha'] ?? ''), (string) ($a['fecha'] ?? '')) ?: strcmp((string) ($b['at'] ?? ''), (string) ($a['at'] ?? '')); });
 foreach ($ingresos as $i) {
     $p = (string) ($i['pedido'] ?? '');
+    $p = $unidoA[$p] ?? $p;
     if ($p !== '' && isset($filas[$p])) $filas[$p]['cobrado'] += (float) ($i['monto'] ?? 0);
 }
 

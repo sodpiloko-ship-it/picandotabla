@@ -233,6 +233,8 @@ function cmd_pago(array $o): ?array {
 // Etiqueta del pago para la tarjeta de la comanda: [clase css, texto].
 function cmd_pago_pill(array $pago): array {
     $cobro = '$' . number_format((float) ($pago['cobro'] ?? 0), 0);
+    $n = (int) ($pago['pagos'] ?? 1);
+    $cobro .= $n > 1 ? ' (' . $n . ' pagos)' : '';
     switch ($pago['estado'] ?? 'creado') {
         case 'pagado':
             return ($pago['tipo'] ?? '') === 'anticipo'
@@ -415,6 +417,56 @@ function cmd_ingreso_auto(array $o, ?array $pago): ?array {
         'concepto' => (($pago['tipo'] ?? '') === 'anticipo' ? 'Anticipo · ' : '') . $primero, 'cliente' => (string) ($o['nombre'] ?? ''),
         'folio' => (string) ($o['folio'] ?? ''), 'pedido' => cmd_key($o), 'nota' => '', 'quien' => CMD_MP, 'por' => 'Mercado Pago', 'auto' => true,
     ];
+}
+
+// ---------- pagos unidos en una sola orden ----------
+// A veces un cliente paga UNA orden en varias ligas de /pagar/ (cada una crea su propio registro). «Unir» deja una
+// orden principal y le cuelga esos pagos: en la comanda se ve UNA sola orden con la suma de sus pagos; el dinero
+// de cada pago sigue entrando a Dinero por su cuenta (una sola vez) y nada se borra. Vive en uniones.json:
+// clave de la orden principal => [folios de los pagos que se le unen].
+const CMD_UNIONES = __DIR__ . '/../data/comanda/uniones.json';
+
+function cmd_uniones(): array {
+    if (!is_file(CMD_UNIONES)) return [];
+    $d = json_decode((string) @file_get_contents(CMD_UNIONES), true);
+    return is_array($d) ? $d : [];
+}
+// folio de un pago unido => clave de la orden principal
+function cmd_uniones_inversa(array $uniones): array {
+    $inv = [];
+    foreach ($uniones as $principal => $folios) foreach ((array) $folios as $f) $inv[(string) $f] = (string) $principal;
+    return $inv;
+}
+function cmd_union_set(string $principal, array $folios, string $por): bool {
+    if (preg_match('/\A[a-f0-9]{16}\z/', $principal) !== 1) return false;
+    $folios = array_values(array_unique(array_filter(array_map('strval', $folios), function ($f) { return preg_match('/\APT-\d{6}-[A-F0-9]{8}\z/', $f) === 1; })));
+    return cmd_json_editar(CMD_UNIONES, function (array $all) use ($principal, $folios) {
+        if ($folios) $all[$principal] = $folios; else unset($all[$principal]);
+        return $all;
+    });
+}
+// Pago de la orden principal = suma de sus propios pagos hechos y los que se le unieron. Solo para mostrar:
+// el ingreso y la comisión de cada pago se cuentan con su registro original, no con éste.
+function cmd_pago_unido(array $o, ?array $propio, ?array $uniones = null): ?array {
+    $folios = ($uniones ?? cmd_uniones())[cmd_key($o)] ?? [];
+    if (!$folios) return $propio;
+    require_once __DIR__ . '/../pago/lib.php';
+    $partes = ($propio !== null && ($propio['estado'] ?? '') === 'pagado') ? [$propio] : [];
+    foreach ((array) $folios as $f) {
+        $p = ptpg_leer_pedido((string) $f);
+        if (is_array($p) && ($p['estado'] ?? '') === 'pagado') $partes[] = $p;
+    }
+    if (!$partes) return $propio;
+    $cobro = 0.0; $neto = 0.0; $comi = 0.0; $netoOk = true; $ultimo = '';
+    foreach ($partes as $p) {
+        $cobro += (float) ($p['cobro'] ?? 0); $comi += is_numeric($p['comision'] ?? null) ? (float) $p['comision'] : 0.0;
+        if (is_numeric($p['neto'] ?? null)) $neto += (float) $p['neto']; else $netoOk = false;
+        if ((string) ($p['pagado_en'] ?? '') > $ultimo) $ultimo = (string) $p['pagado_en'];
+    }
+    $total = (float) ($o['total'] ?? 0);
+    return ['estado' => 'pagado', 'tipo' => $cobro + 0.5 >= $total ? 'total' : 'anticipo', 'total' => $total, 'cobro' => round($cobro, 2),
+            'neto' => $netoOk ? round($neto, 2) : null, 'comision' => round($comi, 2), 'pagado_en' => $ultimo,
+            'metodo' => (string) ($partes[0]['metodo'] ?? ''), 'pagos' => count($partes)];
 }
 
 // ---------- entregas: horario y punto en el mapa ----------
@@ -848,7 +900,8 @@ function cmd_fecha_larga(string $iso): string {
 // Un pedido completo, como lo entrega el puente: datos del cliente, estado, pago, entrega e indicaciones.
 function cmd_pedido_vista(array $o, array $estados, array $entregas): array {
     $key = cmd_key($o);
-    $pago = cmd_pago($o);
+    $uniones = cmd_uniones();
+    $pago = cmd_pago_unido($o, cmd_pago($o), $uniones);
     $en = is_array($entregas[$key] ?? null) ? $entregas[$key] : [];
     $s = function ($v): string { return is_scalar($v) ? (string) $v : ''; };
     return [
@@ -864,7 +917,7 @@ function cmd_pedido_vista(array $o, array $estados, array $entregas): array {
             'estado' => $s($pago['estado'] ?? 'creado'), 'tipo' => $s($pago['tipo'] ?? ''), 'cobro' => (float) ($pago['cobro'] ?? 0),
             'neto' => is_numeric($pago['neto'] ?? null) ? (float) $pago['neto'] : null,
             'comision' => is_numeric($pago['comision'] ?? null) ? (float) $pago['comision'] : null,
-            'pagado_en' => $s($pago['pagado_en'] ?? ''), 'metodo' => $s($pago['metodo'] ?? ''),
+            'pagado_en' => $s($pago['pagado_en'] ?? ''), 'metodo' => $s($pago['metodo'] ?? ''), 'pagos' => (int) ($pago['pagos'] ?? 1),
         ],
         'entrega' => [
             'hora' => $s($en['hora'] ?? ''), 'hasta' => $s($en['hasta'] ?? ''), 'destinatario' => $s($en['destinatario'] ?? ''),
@@ -872,6 +925,8 @@ function cmd_pedido_vista(array $o, array $estados, array $entregas): array {
             'lat' => isset($en['lat'], $en['lng']) ? (float) $en['lat'] : null, 'lng' => isset($en['lat'], $en['lng']) ? (float) $en['lng'] : null,
             'actualizado_por' => $s($en['por'] ?? ''), 'actualizado' => $s($en['at'] ?? ''),
         ],
+        'unidos' => array_values((array) ($uniones[$key] ?? [])),
+        'unido_a' => cmd_uniones_inversa($uniones)[(string) ($o['folio'] ?? '')] ?? '',
         'ver' => rtrim((string) (cmd_cfg()['base'] ?? 'https://picandotabla.com/comanda'), '/') . '/?pedido=' . $key,
     ];
 }

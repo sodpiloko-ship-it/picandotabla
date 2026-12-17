@@ -146,6 +146,28 @@ if ($ruta === 'pedido' && $metodo === 'POST') {
     api_out(201, ['ok' => true, 'pedido' => cmd_pedido_vista($rec, cmd_estados(), cmd_entregas())]);
 }
 
+if ($ruta === 'unir' && $metodo === 'POST') {
+    // Une pagos a una orden principal: {key|folio: principal, unir: [folios de pagos]}; unir: [] la deshace.
+    // En la comanda se ve UNA orden con la suma de sus pagos. No borra ni mueve dinero: cada pago sigue entrando
+    // a Dinero una sola vez con su registro original.
+    $o = $buscar($in);
+    if ($o === null) api_out(404, ['ok' => false, 'error' => 'No hay una orden principal con esa clave o folio.']);
+    $folios = array_values(array_unique(array_map('strval', array_filter((array) ($in['unir'] ?? []), 'is_scalar'))));
+    $uniones = cmd_uniones(); $inv = cmd_uniones_inversa($uniones); $kp = cmd_key($o);
+    if (in_array((string) ($o['folio'] ?? ''), array_keys($inv), true)) api_out(400, ['ok' => false, 'error' => 'Esa orden ya está unida a otra: usa la principal.']);
+    foreach ($folios as $f) {
+        $x = null; foreach ($orders as $c) if ((string) ($c['folio'] ?? '') === $f) { $x = $c; break; }
+        if ($x === null) api_out(404, ['ok' => false, 'error' => 'No existe el folio ' . $f . '.']);
+        if (cmd_key($x) === $kp) api_out(400, ['ok' => false, 'error' => 'Una orden no se une a sí misma.']);
+        if (isset($uniones[cmd_key($x)])) api_out(400, ['ok' => false, 'error' => $f . ' ya es principal de otras uniones.']);
+        if (isset($inv[$f]) && $inv[$f] !== $kp) api_out(400, ['ok' => false, 'error' => $f . ' ya está unido a otra orden.']);
+    }
+    $ok = cmd_union_set($kp, $folios, $por);
+    $bitacora('unir', $kp, $ok);
+    if (!$ok) api_out(400, ['ok' => false, 'error' => 'No se guardó la unión (revisa los folios PT-AAMMDD-XXXXXXXX).']);
+    api_out(200, ['ok' => true, 'pedido' => cmd_pedido_vista($o, cmd_estados(), cmd_entregas())]);
+}
+
 if ($ruta === 'gasto' && $metodo === 'POST') {
     // Gasto de un ticket de compra. Campos: fecha (AAAA-MM-DD), monto, categoria, forma, quien, concepto, nota,
     // tienda, idem. Mismas reglas que el formulario de Dinero; no edita ni borra gastos ya registrados.

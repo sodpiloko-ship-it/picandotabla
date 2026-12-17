@@ -21,6 +21,7 @@ deploy:
 | `data/comanda/gastos.json` | los gastos capturados |
 | `data/comanda/caja.json` | cortes de caja: cuánto dinero tiene cada quien y a qué fecha |
 | `data/comanda/leads.json` | estado y monto cotizado de cada solicitud de evento |
+| `data/comanda/uniones.json` | pagos unidos a una orden principal (clave de la principal → folios de sus pagos) |
 | `data/comanda/papelera.json` | pedidos y cotizaciones eliminados (se pueden restaurar) |
 | `data/comanda/verificado.json` | cuándo se revisó cada folio contra Mercado Pago |
 | `data/comanda/claves.json` | contraseña propia de cada correo (hash), puesta con el vínculo de restaurar |
@@ -165,3 +166,11 @@ bcrypt; ese archivo **manda** sobre `clave.txt`.
 
 Tras 8 intentos fallidos desde la misma conexión, esa conexión espera 10 minutos. No afecta a
 las demás.
+
+## Unir pagos de una misma orden (2026-12-17)
+
+Si un cliente paga UNA orden en varias ligas de `/pagar/`, cada pago crea su propio registro. El puente lo resuelve con
+`POST api.php?r=unir` `{folio|key: <orden principal>, unir: [folios de los pagos]}` (cliente: `picandotabla_comanda.unir`;
+`unir: []` la deshace). La comanda muestra UNA orden con la suma («Pagado $2,100 (2 pagos)»); los pagos unidos dejan de
+verse como filas aparte. El dinero no se mueve: cada pago sigue entrando a Dinero una sola vez con su registro original
+(y su comisión). Nada se borra; el estado vive en `data/comanda/uniones.json`.
