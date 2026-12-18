@@ -331,7 +331,17 @@
         "anfitriona",
         "fiesta",
         "quesos"
-      ]
+      ],
+      "plus": {
+        "title": "Premium Plus",
+        "line": "Premium Plus",
+        "description": "La misma selección Premium, con más producto en tu tabla. Cuesta lo mismo que el Premium.",
+        "product_keys": [
+          "dos",
+          "anfitriona",
+          "fiesta"
+        ]
+      }
     }
   ],
   "delivery": {

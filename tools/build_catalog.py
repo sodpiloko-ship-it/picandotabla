@@ -277,6 +277,13 @@ def load_and_validate() -> dict:
         require_price(value, f"modifiers[premium].prices_mxn_by_product_key[{key}]")
     if not set(premium.get("confirmed_product_keys", [])) <= premium_keys:
         fail("confirmed_product_keys de Premium debe usar llaves de producto existentes")
+    plus = premium.get("plus")
+    if plus is not None:
+        if not all(isinstance(plus.get(f), str) and plus[f].strip() for f in ("title", "line", "description")):
+            fail("premium.plus necesita title, line y description")
+        plus_keys = plus.get("product_keys", [])
+        if not plus_keys or not set(plus_keys) <= set(premium.get("confirmed_product_keys", [])):
+            fail("premium.plus.product_keys debe ser un subconjunto de los productos Premium confirmados (mismo costo que el Premium)")
 
     delivery = catalog.get("delivery", {})
     if delivery.get("id") != "picandotabla:delivery:cdmx":

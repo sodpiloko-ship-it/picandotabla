@@ -33,6 +33,7 @@ $notas = $txt('notas', 600);
 $fecha = $txt('fecha', 10);
 $clave = $txt('tabla', 40);
 $premium = ($d['premium'] ?? false) === true;
+$plus = ($d['premium_plus'] ?? false) === true;
 $modo = ($d['modo'] ?? 'completo') === 'anticipo' ? 'anticipo' : 'completo';
 $personas = is_int($d['personas'] ?? null) ? (int)$d['personas'] : 0;
 $extras = array_values(array_filter(is_array($d['extras'] ?? null) ? $d['extras'] : [], 'is_string'));
@@ -46,7 +47,7 @@ if ($nombre === '' || $zona === '' || strlen($digitos) < 10 || strlen($digitos) 
   ptpg_json(400, ['ok' => false, 'error' => $nombre === '' ? 'Escribe tu nombre.' : ($zona === '' ? 'Escribe tu colonia.' : 'Revisa tu WhatsApp (10 dígitos).')]);
   exit;
 }
-$cot = ptpg_cotizar($clave, $premium, array_slice($extras, 0, 5), $fecha, null, $modo, $opciones, $personas);
+$cot = ptpg_cotizar($clave, $premium, array_slice($extras, 0, 5), $fecha, null, $modo, $opciones, $personas, $plus);
 if (isset($cot['error'])) {
   ptpg_json(400, ['ok' => false, 'error' => $cot['error']]);
   exit;

@@ -258,7 +258,7 @@ function ptpg_catalogo(): ?array {
  * intereses) o 'anticipo' (payment.deposit.pct %; el resto se liquida antes de la entrega, fuera del sitio).
  */
 function ptpg_cotizar(string $clave, bool $premium, array $extras, string $fecha, ?DateTimeImmutable $hoy = null,
-                       string $modo = 'completo', array $opciones = [], int $personas = 0): array {
+                       string $modo = 'completo', array $opciones = [], int $personas = 0, bool $plus = false): array {
   $cat = ptpg_catalogo();
   if ($cat === null) return ['error' => 'No pudimos leer el catálogo.'];
   $hoy = $hoy ?? ptpg_hoy();
@@ -287,7 +287,7 @@ function ptpg_cotizar(string $clave, bool $premium, array $extras, string $fecha
   $precio = (float)$producto['price_mxn'];
   $titulo = (string)$producto['title'];
   // Paquete cerrado (Celebración): lo incluido ya está en el precio; no admite Premium ni extras.
-  if (!empty($producto['bundle']) && ($premium || $extras)) {
+  if (!empty($producto['bundle']) && ($premium || $plus || $extras)) {
     return ['error' => 'El ' . $titulo . ' es un paquete cerrado: no se modifica.'];
   }
   if (($producto['addons'] ?? true) === false && $extras) {
@@ -301,7 +301,7 @@ function ptpg_cotizar(string $clave, bool $premium, array $extras, string $fecha
     $precio *= $personas;
     $titulo .= ' · ' . $personas . ' personas';
   }
-  if ($premium) {
+  if ($premium || $plus) {
     $mod = null;
     foreach ((array)$cat['modifiers'] as $m) {
       if (($m['key'] ?? '') === 'premium' && ($m['status'] ?? '') === 'active') $mod = $m;
@@ -310,7 +310,15 @@ function ptpg_cotizar(string $clave, bool $premium, array $extras, string $fecha
       return ['error' => 'La versión Premium de esta tabla se confirma por WhatsApp.'];
     }
     $precio += (float)$mod['prices_mxn_by_product_key'][$clave];
-    $titulo .= ' (' . (string)($producto['premium_text']['line'] ?? 'Premium') . ')';
+    // Premium Plus: la selección Premium con más producto, al mismo costo (premium.plus en el catálogo).
+    if ($plus) {
+      if (!in_array($clave, (array)($mod['plus']['product_keys'] ?? []), true)) {
+        return ['error' => 'Premium Plus no está disponible para esta tabla.'];
+      }
+      $titulo .= ' (' . (string)$mod['plus']['line'] . ')';
+    } else {
+      $titulo .= ' (' . (string)($producto['premium_text']['line'] ?? 'Premium') . ')';
+    }
   }
   $lineas = [['id' => (string)$producto['id'], 'titulo' => $titulo, 'precio' => $precio]];
 
