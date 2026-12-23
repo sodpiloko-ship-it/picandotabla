@@ -527,6 +527,7 @@ foreach ($orders as $o) {
     // Horario pactado y punto del mapa; la hora real es cuando se marcó "entregada".
     $en = is_array($entregas[$key] ?? null) ? $entregas[$key] : [];
     $fi = &$filas[$key];
+    $fi['declarado'] = !empty($en['pago_declarado']) && $cod !== 'reembolsado';
     $fi['hora'] = (string) ($en['hora'] ?? ''); $fi['hasta'] = (string) ($en['hasta'] ?? '');
     $fi['direccion'] = (string) ($en['direccion'] ?? '');
     $fi['destinatario'] = (string) ($en['destinatario'] ?? ''); $fi['tarjeta'] = (string) ($en['tarjeta'] ?? ''); $fi['indicaciones'] = (string) ($en['indicaciones'] ?? '');
@@ -556,6 +557,15 @@ foreach ($ingresos as $i) {
 $cuenta = ['nueva' => 0, 'confirmada' => 0, 'entregada' => 0];
 $entregadasMes = 0; $vendido = 0.0; $ventasMes = 0; $porCobrar = 0.0; $pendientes = [];
 foreach ($filas as $k => $f) {
+    $clase = cmd_clase_pago($f['pago'], $entregas[$k] ?? [], $f['cobrado']);
+    $f['lead'] = $clase === 'lead';
+    $f['venta'] = $clase === 'orden';
+    $f['abandonado'] = $f['lead'];
+    $filas[$k] = $f;
+    if ($f['lead']) {
+        $filas[$k]['falta'] = $f['total'];
+        continue;
+    }
     $cuenta[$f['estado']] = ($cuenta[$f['estado']] ?? 0) + 1;
     $delMes = strncmp($f['dia'], $mes, 7) === 0;
     if ($delMes && $f['estado'] === 'entregada') $entregadasMes++;
@@ -563,7 +573,7 @@ foreach ($filas as $k => $f) {
     // Por cobrar: ventas desde que empezó el registro a las que les falta dinero por registrar.
     $falta = ($f['venta'] && $f['dia'] >= CMD_INGRESOS_DESDE) ? round($f['total'] - $f['cobrado'], 2) : 0.0;
     $filas[$k]['falta'] = max(0.0, $falta);
-    if ($falta > 0) { $porCobrar += $falta; $pendientes[] = $k; }
+    if ($falta > 0 && !$f['declarado']) { $porCobrar += $falta; $pendientes[] = $k; }
 }
 $ingMes = array_values(array_filter($ingresos, function ($i) use ($mes) { return strncmp((string) ($i['fecha'] ?? ''), $mes, 7) === 0; }));
 $cobradoMes = array_sum(array_map(function ($i) { return (float) ($i['monto'] ?? 0); }, $ingMes));
@@ -603,7 +613,7 @@ usort($leadFilas, function ($a, $b) {
 $cal = [];
 foreach ($filas as $f) {
     // El calendario solo lleva lo pagado (en línea o con algún cobro registrado): lo no pagado no es una entrega segura.
-    if ($f['entrega'] === null || $f['abandonado'] || $f['cod'] === 'reembolsado' || !($f['cod'] === 'pagado' || $f['cobrado'] > 0)) continue;
+    if ($f['entrega'] === null || $f['abandonado'] || $f['cod'] === 'reembolsado' || !$f['venta']) continue;
     $cal[$f['entrega']]['entregas'][] = $f;
 }
 foreach ($cal as $iso => $dd) {
@@ -741,6 +751,7 @@ if (!empty($o['notas'])) echo '<div class="nota" style="margin-top:12px"><span c
     <h2>Pago</h2>
 <?php
 if ($pill) echo '<p style="margin-bottom:10px"><span class="et ' . cmd_esc($pill[0]) . '">' . cmd_esc(preg_replace('/^[^\p{L}\p{N}$]+/u', '', $pill[1])) . '</span></p>';
+elseif ($f['declarado'] && $f['falta'] > 0) echo '<p>Pagado · pendiente de registrar en caja</p>';
 elseif (!$cobros) echo '<p class="peq" style="margin-bottom:10px">Sin pago en línea. Se cobra por transferencia o efectivo.</p>';
 if ($pago !== null && ($pago['estado'] ?? '') === 'pagado') {
     $cuandoPago = '';
@@ -846,7 +857,7 @@ echo $kpi('Nuevas', (string) $cuenta['nueva'], 'Por confirmar', $cuenta['nueva']
 if ($cuenta['confirmada']) {
     $agg = [];
     foreach ($filas as $f) {
-        if ($f['estado'] !== 'confirmada') continue;
+        if (!$f['venta'] || $f['estado'] !== 'confirmada') continue;
         foreach ((array) ($f['o']['items'] ?? []) as $it) {
             $nm = preg_replace('/^\d+x\s*/', '', $sinPrecio($it));
             $agg[$nm] = ($agg[$nm] ?? 0) + (preg_match('/^(\d+)x/', (string) $it, $m) ? (int) $m[1] : 1);
@@ -865,7 +876,7 @@ if ($cuenta['confirmada']) {
     <div class="caja">
       <h2>Por entregar · <?= (int) $cuenta['confirmada'] ?></h2>
 <?php
-$porEntregar = array_filter($filas, function ($f) { return $f['estado'] === 'confirmada'; });
+$porEntregar = array_filter($filas, function ($f) { return $f['venta'] && $f['estado'] === 'confirmada'; });
 uasort($porEntregar, function ($a, $b) { return strcmp($a['entrega'] ?? '9999', $b['entrega'] ?? '9999'); });
 if (!$porEntregar) echo '<p class="peq">No hay pedidos confirmados pendientes de entrega.</p>';
 foreach ($porEntregar as $f) {
@@ -901,7 +912,7 @@ foreach ($porEntregar as $f) {
     <div class="barra" style="margin-bottom:12px">
       <div class="chips" id="fEstado" role="group" aria-label="Filtro de pedidos">
         <button class="chip" type="button" data-estado="pagados" aria-pressed="true">Pagados</button>
-        <button class="chip" type="button" data-estado="sinterminar" aria-pressed="false">Pago sin terminar</button>
+        <button class="chip" type="button" data-estado="sinterminar" aria-pressed="false">Leads sin pago</button>
         <button class="chip" type="button" data-estado="eventos" aria-pressed="false">Cotizaciones de eventos</button>
         <button class="chip" type="button" data-estado="activos" aria-pressed="false">Activos</button>
         <button class="chip" type="button" data-estado="nueva" aria-pressed="false">Nuevas</button>
@@ -963,12 +974,12 @@ foreach ($leadFilas as $L) {
 $n = 0;
 foreach ($filas as $f) {
     $activo = $f['estado'] !== 'entregada';
-    if (!$activo && strncmp($f['dia'], $mes, 7) !== 0) continue;   // lo entregado de otros meses se ve en su mes
+    if (!$f['lead'] && !$activo && strncmp($f['dia'], $mes, 7) !== 0) continue;   // lo entregado de otros meses se ve en su mes
     $n++;
     $o = $f['o']; $pago = $f['pago'];
     $pill = $pago !== null ? cmd_pago_pill($pago) : null;
     $txt = cmd_minus(implode(' ', [$o['nombre'] ?? '', $o['whatsapp'] ?? '', $o['zona'] ?? '', $o['folio'] ?? '', $o['fecha'] ?? '', implode(' ', (array) ($o['items'] ?? [])), $o['notas'] ?? '']));
-    echo '<tr class="' . ($f['cod'] === 'pagado' ? 'pagado' : '') . '" data-ficha="' . cmd_esc($fichaUrl($f['key'])) . '" data-estado="' . cmd_esc($f['estado']) . '" data-pago="' . cmd_esc($f['cod']) . '" data-falta="' . ($f['falta'] > 0 ? '1' : '') . '" data-pagado="' . (($f['cod'] === 'pagado' || ($f['venta'] && $f['falta'] <= 0 && $f['cobrado'] > 0)) ? '1' : '') . '" data-txt="' . cmd_esc($txt) . '">'
+    echo '<tr class="' . ($f['cod'] === 'pagado' ? 'pagado' : '') . '" data-ficha="' . cmd_esc($fichaUrl($f['key'])) . '" data-estado="' . cmd_esc($f['estado']) . '" data-pago="' . cmd_esc($f['cod']) . '" data-falta="' . ($f['falta'] > 0 ? '1' : '') . '" data-lead="' . ($f['lead'] ? '1' : '0') . '" data-pagado="' . ($f['declarado'] || ($f['cod'] === 'pagado' || ($f['venta'] && $f['falta'] <= 0 && $f['cobrado'] > 0)) ? '1' : '') . '" data-txt="' . cmd_esc($txt) . '">'
        . '<td><span class="fuerte">' . cmd_esc($f['dia'] !== '' ? cmd_f($f['dia']) : '—') . '</span> <span class="peq">' . cmd_esc($f['rhora']) . '</span>'
        . '<span class="tipo">' . cmd_esc($origenTxt($o)) . '</span></td>'
        . '<td><b><a class="enlace" href="' . cmd_esc($fichaUrl($f['key'])) . '">' . cmd_esc($o['nombre'] ?: 'Sin nombre') . '</a></b>'
@@ -997,6 +1008,8 @@ foreach ($filas as $f) {
        . '<td><span class="et ' . cmd_esc($f['estado']) . '">' . cmd_esc($f['estado']) . '</span>'
        . ($pill ? '<span class="et ' . cmd_esc($pill[0]) . '">' . cmd_esc(preg_replace('/^[^\p{L}\p{N}$]+/u', '', $pill[1])) . '</span>' : '')
        . ($f['falta'] > 0 && $f['cobrado'] > 0 ? '<span class="peq">Cobrado ' . cmd_dinero($f['cobrado']) . ' · falta ' . cmd_dinero($f['falta']) . '</span>' : '')
+       . ($f['lead'] ? '<span class="et">Lead</span>' : '')
+       . ($f['declarado'] && $f['falta'] > 0 ? '<span class="et p-pagado">Pagado · caja pendiente</span>' : '')
        . ($f['venta'] && $f['falta'] <= 0 && $f['dia'] >= CMD_INGRESOS_DESDE && $f['cod'] !== 'pagado' ? '<span class="et p-pagado">Cobrado</span>' : '') . '</td>'
        . '<td class="m num"><span class="monto">' . cmd_dinero($f['total']) . '</span>'
        // Lo que de verdad entró por este pedido: lo cobrado menos la comisión de Mercado Pago.
@@ -1511,8 +1524,10 @@ foreach (['ingreso' => 'Ingresos', 'gasto' => 'Gastos'] as $tipo => $titulo) {
   // Qué pedidos entran en cada filtro. Pagado = pagado en línea o con su cobro completo ya registrado.
   function entra(tr, filtro) {
     var e = tr.dataset.estado, p = tr.dataset.pago;
+    if (filtro === 'sinterminar') return tr.dataset.lead === '1';
+    if (tr.dataset.lead === '1') return false;
     if (filtro === 'pagados') return tr.dataset.pagado === '1';
-    if (filtro === 'sinterminar') return p === 'sinpagar' || p === 'pendiente';
+
     if (filtro === 'activos') return e !== 'entregada';
     if (filtro === 'falta') return tr.dataset.falta === '1';
     return !filtro || e === filtro;
@@ -1526,7 +1541,7 @@ foreach (['ingreso' => 'Ingresos', 'gasto' => 'Gastos'] as $tipo => $titulo) {
     leads.forEach(function (l) { var ok = busca(l); l.hidden = !ok; if (ok) nl++; });
     $('tablaPedidos').hidden = enLeads; $('listaLeads').hidden = !enLeads;
     $('sinFilas').hidden = n > 0; $('sinLeads').hidden = nl > 0 || !leads.length;
-    $('tituloPedidos').textContent = enLeads ? 'Cotizaciones de eventos · ' + nl : 'Pedidos · ' + n;
+    $('tituloPedidos').textContent = enLeads ? 'Cotizaciones de eventos · ' + nl : (S.estado === 'sinterminar' ? 'Leads sin pago · ' : 'Pedidos · ') + n;
     chips.forEach(function (c) {
       var f = c.dataset.estado;
       var cuantos = f === 'eventos' ? leads.filter(busca).length : filas.filter(function (tr) { return entra(tr, f) && busca(tr); }).length;

@@ -211,11 +211,35 @@ function cmd_estado_de(array $estados, string $key): string {
 }
 
 // Pedidos CONFIRMADOS y no entregados: la lista de compras de la semana.
+// Un pago declarado permite preparar el pedido sin inventar un movimiento de caja.
+function cmd_clase_pago(?array $pago, array $en, float $manual): string {
+    $estado = $pago['estado'] ?? '';
+    if ($estado === 'reembolsado') return 'reembolsado';
+    if ($estado === 'pagado' || $manual > 0 || !empty($en['pago_declarado'])) return 'orden';
+    return 'lead';
+}
+function cmd_manual_total(string $key): float {
+    static $totales = null;
+    if ($totales === null) {
+        $totales = [];
+        foreach (cmd_ingresos_manuales() as $i) {
+            $k = $i['pedido'] ?? '';
+            $totales[$k] = ($totales[$k] ?? 0) + (float) ($i['monto'] ?? 0);
+        }
+    }
+    return $totales[$key] ?? 0.0;
+}
 function cmd_confirmados(): array {
+    $entregas = cmd_entregas();
+    $uniones = cmd_uniones();
+    $inv = cmd_uniones_inversa($uniones);
+    $papelera = cmd_papelera();
     $estados = cmd_estados();
     $out = [];
     foreach (cmd_jsonl(CMD_ORDERS) as $o) {
-        if (cmd_estado_de($estados, cmd_key($o)) === 'confirmada') $out[] = $o;
+        $k = cmd_key($o);
+        if (isset($papelera['pedido:' . $k]) || isset($inv[$o['folio'] ?? ''])) continue;
+        if (cmd_estado_de($estados, $k) === 'confirmada' && cmd_clase_pago(cmd_pago_unido($o, cmd_pago($o), $uniones), $entregas[$k] ?? [], cmd_manual_total($k)) === 'orden') $out[] = $o;
     }
     return $out;
 }
@@ -485,6 +509,12 @@ function cmd_entregas(): array {
 function cmd_entrega_set(string $key, array $in, string $por): bool {
     if (preg_match('/\A[a-f0-9]{16}\z/', $key) !== 1) return false;
     $cambio = [];
+    if (isset($in['pago_declarado'])) {
+        if (!in_array((string) $in['pago_declarado'], ['0', '1'], true)) return false;
+        $cambio['pago_declarado'] = (bool) $in['pago_declarado'];
+        $cambio['pago_declarado_por'] = $por;
+        $cambio['pago_declarado_at'] = date('c');
+    }
     foreach (['hora', 'hasta'] as $k) {
         if (!array_key_exists($k, $in)) continue;
         $v = trim((string) $in[$k]);
@@ -913,6 +943,9 @@ function cmd_pedido_vista(array $o, array $estados, array $entregas): array {
         'estado' => cmd_estado_de($estados, $key),
         'estado_por' => $s($estados[$key]['por'] ?? ''), 'estado_cuando' => $s($estados[$key]['at'] ?? ''),
         'fecha_escrita' => $s($o['fecha'] ?? ''), 'fecha_entrega' => cmd_fecha_iso($o, $pago),
+        'clasificacion' => cmd_clase_pago($pago, $en, cmd_manual_total($key)),
+        'pago_declarado' => !empty($en['pago_declarado']),
+        'cobro_manual' => cmd_manual_total($key),
         'pago' => $pago === null ? null : [
             'estado' => $s($pago['estado'] ?? 'creado'), 'tipo' => $s($pago['tipo'] ?? ''), 'cobro' => (float) ($pago['cobro'] ?? 0),
             'neto' => is_numeric($pago['neto'] ?? null) ? (float) $pago['neto'] : null,

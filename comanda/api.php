@@ -93,7 +93,7 @@ if ($ruta === 'entrega' && $metodo === 'POST') {
     // Anota en el pedido lo que dijo el cliente. Solo cambia los campos que vienen.
     $o = $buscar($in);
     if ($o === null) api_out(404, ['ok' => false, 'error' => 'No hay un pedido con esa clave o folio.']);
-    $campos = array_intersect_key($in, array_flip(['hora', 'hasta', 'direccion', 'destinatario', 'tarjeta', 'indicaciones', 'lat', 'lng']));
+    $campos = array_intersect_key($in, array_flip(['hora', 'hasta', 'direccion', 'destinatario', 'tarjeta', 'indicaciones', 'lat', 'lng', 'pago_declarado']));
     if (!$campos) api_out(400, ['ok' => false, 'error' => 'No viene ningún campo que guardar.']);
     foreach ($campos as $k => $v) if (!is_scalar($v)) api_out(400, ['ok' => false, 'error' => 'El campo ' . $k . ' debe ser texto o número.']);
     $ok = cmd_entrega_set(cmd_key($o), $campos, $por);
