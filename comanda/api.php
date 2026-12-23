@@ -61,6 +61,12 @@ if ($ruta === 'ping') {
     api_out(200, ['ok' => true, 'actor' => $actor, 'hora' => date('c'), 'pedidos' => count($orders)]);
 }
 
+if ($ruta === 'ventas_mes' && $metodo === 'GET') {
+    $mes = (string) ($_GET['mes'] ?? date('Y-m'));
+    if (!preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D', $mes)) api_out(400, ['ok' => false, 'error' => 'Mes no valido']);
+    api_out(200, ['ok' => true] + cmd_ventas_mes(cmd_jsonl(CMD_ORDERS), $mes, cmd_entregas(), cmd_uniones()));
+}
+
 if ($ruta === 'pedidos' && $metodo === 'GET') {
     // ?q=texto (nombre, WhatsApp, folio, producto, zona) · ?estado=nueva|confirmada|entregada · ?desde=AAAA-MM-DD · ?limite=50
     $estados = cmd_estados(); $entregas = cmd_entregas();

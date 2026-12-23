@@ -555,7 +555,8 @@ foreach ($ingresos as $i) {
 }
 
 $cuenta = ['nueva' => 0, 'confirmada' => 0, 'entregada' => 0];
-$entregadasMes = 0; $vendido = 0.0; $ventasMes = 0; $porCobrar = 0.0; $pendientes = [];
+$entregadasMes = 0; $resumenVentas = cmd_ventas_mes($orders, $mes, $entregas, $uniones);
+$vendido = $resumenVentas['vendido']; $ventasMes = $resumenVentas['ventas']; $porCobrar = 0.0; $pendientes = [];
 foreach ($filas as $k => $f) {
     $clase = cmd_clase_pago($f['pago'], $entregas[$k] ?? [], $f['cobrado']);
     $f['lead'] = $clase === 'lead';
@@ -569,7 +570,6 @@ foreach ($filas as $k => $f) {
     $cuenta[$f['estado']] = ($cuenta[$f['estado']] ?? 0) + 1;
     $delMes = strncmp($f['dia'], $mes, 7) === 0;
     if ($delMes && $f['estado'] === 'entregada') $entregadasMes++;
-    if ($delMes && $f['venta']) { $vendido += $f['total']; $ventasMes++; }
     // Por cobrar: ventas desde que empezó el registro a las que les falta dinero por registrar.
     $falta = ($f['venta'] && $f['dia'] >= CMD_INGRESOS_DESDE) ? round($f['total'] - $f['cobrado'], 2) : 0.0;
     $filas[$k]['falta'] = max(0.0, $falta);
@@ -838,7 +838,7 @@ echo '<form method="post" onsubmit="return confirm(\'¿Mandar este pedido a la p
 echo $kpi('Nuevas', (string) $cuenta['nueva'], 'Por confirmar', $cuenta['nueva'] ? 'neg' : '', 'nueva')
    . $kpi('Confirmadas', (string) $cuenta['confirmada'], 'Por comprar y entregar', $cuenta['confirmada'] ? 'warn' : '', 'confirmada')
    . $kpi('Entregas hoy', (string) count($cal[$hoy]['entregas'] ?? []), 'Programadas para ' . cmd_f($hoy, 'dia'), '', 'entregas')
-   . $kpi('Vendido', cmd_dinero($vendido), $pl($ventasMes, 'venta', 'ventas') . ' del mes (confirmadas o pagadas)')
+   . $kpi('Vendido', cmd_dinero($vendido), $pl($ventasMes, 'venta', 'ventas') . ' del mes, incluidas las entregadas')
    . $kpi('Cobrado', cmd_dinero($cobradoMes), $registroAbierto ? $pl(count($ingMes), 'ingreso registrado', 'ingresos registrados') : 'El registro empieza en dic 2026', 'pos', 'dinero')
    . $kpi('Gastado', cmd_dinero($gastadoMes), $pl(count($gasMes), 'gasto registrado', 'gastos registrados'), $gastadoMes > 0 ? 'neg' : '', 'gasto')
    . $kpi('IVA por pagar', cmd_dinero($ivaPorPagar), $ivaTasaTxt . ' incluido en lo cobrado del mes', $ivaPorPagar > 0 ? 'warn' : '', 'dinero')
@@ -1244,7 +1244,7 @@ foreach ($saldos as $q => $s) {
         <div class="renglon total-caja"><div><b>Resultado</b></div><div class="der num"><b><?= cmd_dinero($resultadoMes) ?></b></div></div>
       </div>
       <div style="margin-top:14px">
-        <div class="renglon"><div>Vendido en el mes</div><div class="der num"><?= cmd_dinero($vendido) ?></div></div>
+        <div class="renglon"><div>Vendido en el mes <span class="peq">Incluye entregadas</span></div><div class="der num"><?= cmd_dinero($vendido) ?></div></div>
         <div class="renglon"><div>Por cobrar</div><div class="der num<?= $porCobrar > 0 ? ' warn' : '' ?>"><?= cmd_dinero($porCobrar) ?></div></div>
       </div>
       <h2 style="margin-top:18px">Gasto por categoría</h2>

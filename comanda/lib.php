@@ -229,6 +229,48 @@ function cmd_manual_total(string $key): float {
     }
     return $totales[$key] ?? 0.0;
 }
+// Ventas por fecha de alta, independientes de la lista operativa y del estado de entrega.
+function cmd_ventas_mes(array $orders, string $mes, array $entregas, array $uniones): array {
+    $mx = new DateTimeZone('America/Mexico_City');
+    $inv = cmd_uniones_inversa($uniones);
+    $grupos = [];
+    foreach ($orders as $o) {
+        $k = cmd_key($o);
+        $principal = $inv[$o['folio'] ?? ''] ?? $k;
+        $grupos[$principal][$k] = $o;
+    }
+    $centavos = 0; $ventas = 0;
+    foreach ($grupos as $k => $grupo) {
+        $base = $grupo[$k] ?? null;
+        $fecha = $base['at'] ?? '';
+        $manual = 0.0; $pagos = 0.0; $declarado = false; $pagado = false;
+        foreach ($grupo as $id => $o) {
+            $p = cmd_pago($o);
+            if (($p['estado'] ?? '') === 'reembolsado') {
+                if ($id === $k) continue 2;
+                continue;
+            }
+            $manual += cmd_manual_total((string) $id);
+            $declarado = $declarado || !empty($entregas[$id]['pago_declarado']);
+            if (($p['estado'] ?? '') === 'pagado') {
+                $pagado = true;
+                $pagos += (float) ($p['cobro'] ?? $o['total'] ?? 0);
+            }
+            if (!$base && (!$fecha || ($o['at'] ?? '') < $fecha)) $fecha = $o['at'] ?? '';
+        }
+        if (!$fecha || (!$pagado && !$declarado && $manual <= 0)) continue;
+        try { $periodo = (new DateTimeImmutable($fecha, $mx))->setTimezone($mx)->format('Y-m'); }
+        catch (Throwable $e) { continue; }
+        if ($periodo !== $mes) continue;
+        $importe = max((float) ($base['total'] ?? 0), $pagos);
+        if (!$base) $importe += $manual;
+        if ($importe <= 0) continue;
+        $centavos += (int) round($importe * 100);
+        $ventas++;
+    }
+    return ['mes' => $mes, 'vendido' => $centavos / 100, 'ventas' => $ventas];
+}
+
 function cmd_confirmados(): array {
     $entregas = cmd_entregas();
     $uniones = cmd_uniones();
