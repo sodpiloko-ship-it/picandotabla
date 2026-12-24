@@ -1,4 +1,4 @@
-# Picando Tabla
+﻿# Picando Tabla
 
 > Picando Tabla prepara tablas de quesos y charcutería por encargo y las entrega listas para servir en Ciudad de México. Este archivo resume las páginas comerciales y editoriales oficiales del sitio.
 
