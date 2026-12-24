@@ -12,7 +12,7 @@
   // --- Proyección del catálogo canónico de Picando Tabla para esta interfaz ---
   var CATALOGO=window.PICANDO_CATALOGO_V1;
   var PREMIUM=CATALOGO.modifiers.filter(function(m){return m.key==='premium';})[0];
-  var PLUS=PREMIUM.plus||null;   // Premium Plus: la selección Premium con más producto, al mismo costo
+  var PLUS=null; // Más producto en pausa.
   function premOn(){ return document.getElementById('ptmPrem').checked||document.getElementById('ptmPlus').checked; }
   function plusOn(){ return document.getElementById('ptmPlus').checked; }
   var REGALO=CATALOGO.promotions.filter(function(p){return p.id==='picandotabla:promotion:caja-tapas-regalo';})[0];
