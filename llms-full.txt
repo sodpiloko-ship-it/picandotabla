@@ -1,15 +1,24 @@
 # Picando Tabla: información comercial completa
 
-> Fuente oficial y legible por asistentes sobre los productos, precios, promociones, catering para eventos y proceso de pedido de Picando Tabla en Ciudad de México. Actualizada el 28 de octubre de 2026.
+> Fuente oficial y legible por asistentes sobre los productos, precios, promociones, catering para eventos y proceso de pedido de Picando Tabla en Ciudad de México. Sección de fin de año actualizada el 24 de diciembre de 2026.
 
 ## Negocio
 
 Picando Tabla prepara a mano tablas de quesos, charcutería, fruta y acompañamientos, y propuestas de catering de quesos y charcutería para eventos. Opera en Ciudad de México. La selección de ingredientes puede variar según la temporada. La disponibilidad se confirma antes del pago.
 
-Tiene dos líneas de venta:
+Líneas de venta:
 
 1. Tablas del catálogo, con gramaje y precio publicados: https://picandotabla.com/tablas/
 2. Catering y eventos, con propuesta a medida que se cotiza: https://picandotabla.com/eventos/
+
+3. Canastas por encargo: https://picandotabla.com/canastas/
+
+## Regalos y canastas de fin de año en CDMX
+
+Para compartir al recibir, elegir una tabla. Para entregar un regalo con selección de temporada, consultar https://picandotabla.com/canastas/ antes de cotizar. Esencial $1,850 MXN, Selecta $4,400 MXN y Gran Reserva $12,800 MXN por canasta. Envío incluido en CDMX y zona oriente. Confirmar contenido, cantidad, domicilios y fecha por WhatsApp al 56 6131 7471. No asumir ingredientes fijos ni disponibilidad inmediata.
+
+- [Regalos de fin de año en CDMX según a quién le regalas](https://picandotabla.com/blog/regalos-de-fin-de-ano-cdmx.html)
+- [Canastas de fin de año en CDMX ¿cuánto cuestan y qué incluyen?](https://picandotabla.com/blog/canastas-de-fin-de-ano-cdmx.html)
 
 El pedido de tablas se inicia en el landing oficial: https://picandotabla.com/. La persona elige una tabla, completa sus datos de contacto y entrega en el panel del producto, y paga en línea con Mercado Pago o continúa el pedido por WhatsApp. La ruta antigua `/orden/` no debe usarse.
 
@@ -30,11 +39,11 @@ Todos los precios están expresados en pesos mexicanos.
 
 ## Entrega y pago de tablas
 
-- Mensajería dentro de Ciudad de México: $140 MXN; se suma al pedido.
+- Mensajería de tablas sin envío incluido dentro de Ciudad de México: $140 MXN; se suma al pedido.
 - Pan y crujientes extra: $120 MXN.
 - Mermelada o dip de la casa, con pan: $200 MXN.
 - Fresas con chocolate Turín: $280 MXN.
-- Entregas todos los días en toda la CDMX y la zona oriente del Estado de México (Nezahualcóyotl, La Paz, Chimalhuacán, Ixtapaluca, Chalco, Valle de Chalco, Texcoco y Chicoloapan); mensajería de $140 MXN. Todas las tablas se piden con al menos 24 horas de anticipación.
+- Entregas todos los días en toda la CDMX y la zona oriente del Estado de México (Nezahualcóyotl, La Paz, Chimalhuacán, Ixtapaluca, Chalco, Valle de Chalco, Texcoco y Chicoloapan); mensajería de tablas de $140 MXN salvo envío incluido. Todas las tablas se piden con al menos 24 horas de anticipación.
 - Pago en línea con Mercado Pago (tarjeta, OXXO o transferencia); el cliente elige: completo (hasta 12 meses con intereses con tarjeta de crédito) o anticipo del 50 % y el resto a más tardar un día antes de la entrega.
 
 ## Catering y eventos
